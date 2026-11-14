@@ -45,6 +45,8 @@ const translations = {
       failed: 'Søgningen fejlede. Prøv igen.',
       noResults: 'Ingen kort fundet.',
       prompt: 'Søg efter et Pokémon-kort ovenfor.',
+      quickAddCondition: 'Hvilken stand er kortet i?',
+      quickAddSkip: 'Ved ikke – spring over',
     },
     wishlist: {
       title: 'Ønskeliste',
@@ -111,6 +113,8 @@ const translations = {
       failed: 'The search failed. Try again.',
       noResults: 'No cards found.',
       prompt: 'Search for a Pokémon card above.',
+      quickAddCondition: 'What condition is the card in?',
+      quickAddSkip: "Don't know – skip",
     },
     wishlist: {
       title: 'Wishlist',

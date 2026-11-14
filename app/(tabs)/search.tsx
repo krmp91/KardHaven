@@ -1,15 +1,18 @@
-import { useRouter } from 'expo-router';
-import { useRef, useState } from 'react';
+import { useFocusEffect, useRouter } from 'expo-router';
+import { useCallback, useRef, useState } from 'react';
 import {
   ActivityIndicator,
   FlatList,
   Image,
+  Modal,
   Pressable,
   StyleSheet,
   Text,
   TextInput,
   View,
 } from 'react-native';
+import { useAuth } from '../../lib/AuthProvider';
+import { CARD_CONDITIONS, CardCondition } from '../../lib/catalog';
 import { useLanguage } from '../../lib/i18n';
 import { supabase } from '../../lib/supabase';
 import { cardImageUrl } from '../../lib/tcgdex';
@@ -30,7 +33,7 @@ type SearchResult = {
 
 type LangFilter = 'all' | 'en' | 'ja';
 
-const PAGE_SIZE = 20;
+const PAGE_SIZE = 50;
 
 function ResultThumb({ image }: { image?: string | null }) {
   const [failed, setFailed] = useState(false);
@@ -51,6 +54,7 @@ function ResultThumb({ image }: { image?: string | null }) {
 export default function Search() {
   const router = useRouter();
   const { t } = useLanguage();
+  const { session } = useAuth();
   const [query, setQuery] = useState('');
   const [langFilter, setLangFilter] = useState<LangFilter>('all');
   const [results, setResults] = useState<SearchResult[]>([]);
@@ -61,6 +65,48 @@ export default function Search() {
   const [error, setError] = useState<string | null>(null);
   const [searched, setSearched] = useState(false);
   const loadingMoreRef = useRef(false);
+  // card id -> how many copies the user owns, shown as a badge on each result.
+  const [owned, setOwned] = useState<Record<string, number>>({});
+  const [adding, setAdding] = useState<SearchResult | null>(null);
+  const [saving, setSaving] = useState(false);
+  const [addError, setAddError] = useState(false);
+
+  useFocusEffect(
+    useCallback(() => {
+      supabase
+        .from('collection_items')
+        .select('card_id, quantity')
+        .then(({ data }) => {
+          const counts: Record<string, number> = {};
+          for (const row of data ?? []) {
+            counts[row.card_id] = (counts[row.card_id] ?? 0) + row.quantity;
+          }
+          setOwned(counts);
+        });
+    }, [])
+  );
+
+  const quickAdd = async (condition: CardCondition | null) => {
+    if (!adding || !session) return;
+    setSaving(true);
+    setAddError(false);
+    const { error: insertError } = await supabase.from('collection_items').insert({
+      user_id: session.user.id,
+      card_id: adding.id,
+      quantity: 1,
+      variant: 'normal',
+      condition,
+      language: adding.catalog_language.toUpperCase(),
+    });
+    setSaving(false);
+    if (insertError) {
+      console.error('collection_items quick add error:', insertError);
+      setAddError(true);
+      return;
+    }
+    setOwned((prev) => ({ ...prev, [adding.id]: (prev[adding.id] ?? 0) + 1 }));
+    setAdding(null);
+  };
 
   const runSearch = async (trimmed: string, filter: LangFilter, pageOffset: number) => {
     const { data, error: searchError } = await supabase.rpc('search_cards', {
@@ -189,15 +235,60 @@ export default function Search() {
               </Text>
             </View>
             <Text style={styles.langBadge}>{item.catalog_language.toUpperCase()}</Text>
+            {owned[item.id] ? <Text style={styles.ownedBadge}>×{owned[item.id]}</Text> : null}
+            <Pressable
+              style={styles.addButton}
+              hitSlop={8}
+              onPress={() => {
+                setAddError(false);
+                setAdding(item);
+              }}
+            >
+              <Text style={styles.addButtonText}>+</Text>
+            </Pressable>
           </Pressable>
         )}
-        ListFooterComponent={loadingMore ? <ActivityIndicator color={colors.primary} /> : null}
+        ListFooterComponent={loadingMore ? <ActivityIndicator color={colors.primary} /> : undefined}
         ListEmptyComponent={
           !loading ? (
             <Text style={styles.hint}>{searched ? t('search.noResults') : t('search.prompt')}</Text>
-          ) : null
+          ) : undefined
         }
       />
+
+      <Modal
+        visible={adding !== null}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setAdding(null)}
+      >
+        <Pressable style={styles.backdrop} onPress={() => setAdding(null)}>
+          <Pressable style={styles.sheet} onPress={() => {}}>
+            <Text style={styles.sheetTitle}>{adding?.name}</Text>
+            <Text style={styles.resultMeta}>
+              {adding?.set_name} · #{adding?.number}
+            </Text>
+            <Text style={styles.sheetLabel}>{t('search.quickAddCondition')}</Text>
+            <View style={styles.conditionRow}>
+              {CARD_CONDITIONS.map((c) => (
+                <Pressable
+                  key={c}
+                  style={styles.conditionChip}
+                  disabled={saving}
+                  onPress={() => quickAdd(c)}
+                >
+                  <Text style={styles.conditionChipText}>{c}</Text>
+                </Pressable>
+              ))}
+            </View>
+            <Pressable style={styles.skipButton} disabled={saving} onPress={() => quickAdd(null)}>
+              <Text style={styles.skipButtonText}>{t('search.quickAddSkip')}</Text>
+            </Pressable>
+            {saving && <ActivityIndicator color={colors.primary} style={styles.loading} />}
+            {addError && <Text style={styles.error}>{t('card.addError')}</Text>}
+          </Pressable>
+        </Pressable>
+      </Modal>
     </View>
   );
 }
@@ -317,5 +408,78 @@ const styles = StyleSheet.create({
     paddingVertical: 2,
     fontSize: 11,
     fontWeight: '700',
+  },
+  ownedBadge: {
+    color: colors.onAccent,
+    backgroundColor: colors.success,
+    borderRadius: 10,
+    paddingHorizontal: 6,
+    paddingVertical: 2,
+    fontSize: 11,
+    fontWeight: '700',
+    overflow: 'hidden',
+  },
+  addButton: {
+    width: 32,
+    height: 32,
+    borderRadius: 16,
+    backgroundColor: colors.primary,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  addButtonText: {
+    color: colors.onAccent,
+    fontSize: 20,
+    fontWeight: '700',
+    lineHeight: 22,
+  },
+  backdrop: {
+    flex: 1,
+    backgroundColor: 'rgba(0, 0, 0, 0.6)',
+    justifyContent: 'flex-end',
+  },
+  sheet: {
+    backgroundColor: colors.surface,
+    borderTopLeftRadius: 16,
+    borderTopRightRadius: 16,
+    padding: 20,
+    paddingBottom: 36,
+    gap: 6,
+  },
+  sheetTitle: {
+    color: colors.text,
+    fontSize: 18,
+    fontWeight: '700',
+  },
+  sheetLabel: {
+    color: colors.text,
+    marginTop: 14,
+  },
+  conditionRow: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 8,
+    marginTop: 8,
+  },
+  conditionChip: {
+    backgroundColor: colors.primary,
+    borderRadius: 8,
+    paddingHorizontal: 16,
+    paddingVertical: 12,
+  },
+  conditionChipText: {
+    color: colors.onAccent,
+    fontWeight: '700',
+  },
+  skipButton: {
+    borderWidth: 1,
+    borderColor: colors.border,
+    borderRadius: 8,
+    paddingVertical: 12,
+    alignItems: 'center',
+    marginTop: 12,
+  },
+  skipButtonText: {
+    color: colors.text,
   },
 });
