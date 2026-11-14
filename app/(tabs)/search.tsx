@@ -11,6 +11,7 @@ import {
   TextInput,
   View,
 } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useAuth } from '../../lib/AuthProvider';
 import { CARD_CONDITIONS, CardCondition } from '../../lib/catalog';
 import { useLanguage } from '../../lib/i18n';
@@ -56,6 +57,8 @@ export default function Search() {
   const router = useRouter();
   const { t } = useLanguage();
   const { session } = useAuth();
+  // Android draws its navigation bar on top of the app, so the sheet needs the inset.
+  const insets = useSafeAreaInsets();
   const [query, setQuery] = useState('');
   const [langFilter, setLangFilter] = useState<LangFilter>('all');
   const [results, setResults] = useState<SearchResult[]>([]);
@@ -278,7 +281,10 @@ export default function Search() {
         onRequestClose={() => setAdding(null)}
       >
         <Pressable style={styles.backdrop} onPress={() => setAdding(null)}>
-          <Pressable style={styles.sheet} onPress={() => {}}>
+          <Pressable
+            style={[styles.sheet, { paddingBottom: 20 + insets.bottom }]}
+            onPress={() => {}}
+          >
             <Text style={styles.sheetTitle}>
               {adding && adding.catalog_language !== 'en' && adding.name_en
                 ? `${adding.name_en} · ${adding.name}`
@@ -462,7 +468,6 @@ const styles = StyleSheet.create({
     borderTopLeftRadius: 16,
     borderTopRightRadius: 16,
     padding: 20,
-    paddingBottom: 36,
     gap: 6,
   },
   sheetTitle: {

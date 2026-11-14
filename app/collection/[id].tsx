@@ -10,6 +10,7 @@ import {
   Text,
   View,
 } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { CARD_CONDITIONS, CARD_LANGUAGES, CardCondition, CardFinish, CardLanguage } from '../../lib/catalog';
 import { useLanguage } from '../../lib/i18n';
 import { supabase } from '../../lib/supabase';
@@ -35,6 +36,8 @@ export default function EditCollectionItem() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const router = useRouter();
   const { t } = useLanguage();
+  // Android draws its navigation bar on top of the app, so bottom content needs the inset.
+  const insets = useSafeAreaInsets();
 
   const [item, setItem] = useState<CollectionItemDetail | null>(null);
   const [loading, setLoading] = useState(true);
@@ -136,7 +139,10 @@ export default function EditCollectionItem() {
   };
 
   return (
-    <ScrollView style={styles.container} contentContainerStyle={styles.content}>
+    <ScrollView
+      style={styles.container}
+      contentContainerStyle={[styles.content, { paddingBottom: 20 + insets.bottom }]}
+    >
       {item.cards?.image_url ? (
         <Image
           source={{ uri: cardImageUrl(item.cards.image_url, 'high') }}

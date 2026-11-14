@@ -9,6 +9,7 @@ import {
   Text,
   View,
 } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useAuth } from '../../lib/AuthProvider';
 import { CARD_CONDITIONS, CARD_LANGUAGES, CardCondition, CardFinish, CardLanguage } from '../../lib/catalog';
 import { useLanguage } from '../../lib/i18n';
@@ -50,6 +51,8 @@ export default function CardDetail() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const { session } = useAuth();
   const { t } = useLanguage();
+  // Android draws its navigation bar on top of the app, so bottom content needs the inset.
+  const insets = useSafeAreaInsets();
 
   const [card, setCard] = useState<CardRow | null>(null);
   const [finishes, setFinishes] = useState<CardFinish[]>(['normal']);
@@ -186,7 +189,10 @@ export default function CardDetail() {
   };
 
   return (
-    <ScrollView style={styles.container} contentContainerStyle={styles.content}>
+    <ScrollView
+      style={styles.container}
+      contentContainerStyle={[styles.content, { paddingBottom: 20 + insets.bottom }]}
+    >
       {card.image_url && !imageFailed ? (
         <Image
           source={{ uri: cardImageUrl(card.image_url, 'high') }}
