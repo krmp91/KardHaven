@@ -25,7 +25,7 @@ type CollectionItem = {
   cards: {
     name: string;
     image_url: string | null;
-    sets: { name: string } | null;
+    sets: { name: string; name_en: string | null } | null;
   } | null;
 };
 
@@ -40,7 +40,7 @@ export default function Collection() {
   const load = useCallback(async () => {
     const { data, error: fetchError } = await supabase
       .from('collection_items')
-      .select('id, quantity, variant, condition, language, cards(name, image_url, sets(name))')
+      .select('id, quantity, variant, condition, language, cards(name, image_url, sets(name, name_en))')
       .order('created_at', { ascending: false });
 
     if (fetchError) {
@@ -96,7 +96,7 @@ export default function Collection() {
             )}
             <View style={styles.info}>
               <Text style={styles.name}>{item.cards?.name ?? t('collection.unknownCard')}</Text>
-              <Text style={styles.meta}>{item.cards?.sets?.name}</Text>
+              <Text style={styles.meta}>{item.cards?.sets?.name_en ?? item.cards?.sets?.name}</Text>
               <View style={styles.badgeRow}>
                 <Text style={styles.badge}>{item.language}</Text>
                 <Text style={styles.badge}>{t(`finish.${item.variant}`)}</Text>

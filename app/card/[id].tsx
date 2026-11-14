@@ -25,7 +25,7 @@ type CardRow = {
   rarity: string | null;
   image_url: string | null;
   category: string | null;
-  sets: { name: string } | null;
+  sets: { name: string; name_en: string | null } | null;
 };
 
 type TCGdexVariants = {
@@ -73,7 +73,7 @@ export default function CardDetail() {
 
       const { data, error: fetchError } = await supabase
         .from('cards')
-        .select('id, tcgdex_id, catalog_language, name, number, rarity, image_url, category, sets(name)')
+        .select('id, tcgdex_id, catalog_language, name, number, rarity, image_url, category, sets(name, name_en)')
         .eq('id', id)
         .single();
 
@@ -174,7 +174,7 @@ export default function CardDetail() {
 
       <Text style={styles.name}>{card.name}</Text>
       <Text style={styles.setName}>
-        {card.sets?.name} · #{card.number}
+        {card.sets?.name_en ?? card.sets?.name} · #{card.number}
       </Text>
       {card.rarity && <Text style={styles.rarity}>{card.rarity}</Text>}
 

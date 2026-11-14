@@ -28,6 +28,7 @@ type SearchResult = {
   image_url: string | null;
   category: string | null;
   set_name: string;
+  set_name_en: string | null;
   set_tcgdex_id: string;
 };
 
@@ -244,7 +245,7 @@ export default function Search() {
                 </>
               )}
               <Text style={styles.resultMeta}>
-                {item.set_name} · #{item.number}
+                {item.set_name_en ?? item.set_name} · #{item.number}
               </Text>
             </View>
             <Text style={styles.langBadge}>{item.catalog_language.toUpperCase()}</Text>
@@ -283,7 +284,7 @@ export default function Search() {
                 : adding?.name}
             </Text>
             <Text style={styles.resultMeta}>
-              {adding?.set_name} · #{adding?.number}
+              {adding?.set_name_en ?? adding?.set_name} · #{adding?.number}
             </Text>
             <Text style={styles.sheetLabel}>{t('search.quickAddCondition')}</Text>
             <View style={styles.conditionRow}>
