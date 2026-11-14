@@ -1,6 +1,8 @@
 -- Search also matches on the set: "30th celebration", "base set", "vmax climax" or a set
 -- code like "sm11a" lists that set's cards. Matched against the whole query text, so a
--- set whose name is a number ("151") is found too.
+-- set whose name is a number ("151") is found too. Sets are only matched when the text
+-- names no Pokémon (md.ids is null), so "pikachu" doesn't pull in every card of
+-- "Detective Pikachu".
 
 create or replace function public.search_cards(
   search_query text,
@@ -86,14 +88,25 @@ as $$
           or exists (select 1 from unnest(c.aliases) a where a ilike '%' || q.name_part || '%')
           or (c.dex_ids is not null and md.ids is not null and c.dex_ids && md.ids)
           -- "sm11a 68" / "base set 4": the text names the set, the number picks the card
-          or st.name ilike '%' || q.name_part || '%'
-          or st.name_en ilike '%' || q.name_part || '%'
-          or lower(st.tcgdex_id) = lower(q.name_part)
+          or (
+            md.ids is null
+            and (
+              st.name ilike '%' || q.name_part || '%'
+              or st.name_en ilike '%' || q.name_part || '%'
+              or lower(st.tcgdex_id) = lower(q.name_part)
+            )
+          )
         )
       )
       -- The whole query as a set name, so a set called "151" isn't read as a card number
-      or st.name ilike '%' || trim(search_query) || '%'
-      or st.name_en ilike '%' || trim(search_query) || '%'
+      or (
+        md.ids is null
+        and length(trim(search_query)) >= 2
+        and (
+          st.name ilike '%' || trim(search_query) || '%'
+          or st.name_en ilike '%' || trim(search_query) || '%'
+        )
+      )
     )
   order by (c.image_url is null), c.name, st.release_date desc nulls last, c.id
   limit page_limit
