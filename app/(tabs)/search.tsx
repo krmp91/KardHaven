@@ -1,4 +1,3 @@
-import { Query } from '@tcgdex/sdk';
 import { useRouter } from 'expo-router';
 import { useRef, useState } from 'react';
 import {
@@ -12,14 +11,28 @@ import {
   View,
 } from 'react-native';
 import { useLanguage } from '../../lib/i18n';
-import { cardImageUrl, tcgdex } from '../../lib/tcgdex';
+import { supabase } from '../../lib/supabase';
+import { cardImageUrl } from '../../lib/tcgdex';
 import { colors } from '../../lib/theme';
 
-type CardBrief = { id: string; localId: string; name: string; image?: string };
+type SearchResult = {
+  id: string;
+  tcgdex_id: string;
+  catalog_language: string;
+  name: string;
+  name_en: string | null;
+  number: string | null;
+  image_url: string | null;
+  category: string | null;
+  set_name: string;
+  set_tcgdex_id: string;
+};
+
+type LangFilter = 'all' | 'en' | 'ja';
 
 const PAGE_SIZE = 20;
 
-function ResultThumb({ image }: { image?: string }) {
+function ResultThumb({ image }: { image?: string | null }) {
   const [failed, setFailed] = useState(false);
 
   if (!image || failed) {
@@ -39,28 +52,25 @@ export default function Search() {
   const router = useRouter();
   const { t } = useLanguage();
   const [query, setQuery] = useState('');
-  const [number, setNumber] = useState('');
-  const [results, setResults] = useState<CardBrief[]>([]);
-  const [page, setPage] = useState(1);
+  const [langFilter, setLangFilter] = useState<LangFilter>('all');
+  const [results, setResults] = useState<SearchResult[]>([]);
+  const [page, setPage] = useState(0);
   const [hasMore, setHasMore] = useState(false);
   const [loading, setLoading] = useState(false);
   const [loadingMore, setLoadingMore] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [searched, setSearched] = useState(false);
-  // Synchronous guard: onEndReached can fire again before the `loadingMore` state
-  // update lands, letting two concurrent calls race and fetch/append the same page.
   const loadingMoreRef = useRef(false);
 
-  const buildQuery = (targetPage: number) => {
-    let q = Query.create().contains('name', query.trim()).paginate(targetPage, PAGE_SIZE);
-    const trimmedNumber = number.trim();
-    if (trimmedNumber) {
-      // TCGdex's API doesn't support exact-match (`eq:`) on localId — it returns
-      // empty even for real cards. Partial match works and is close enough since
-      // the number is shown next to each result anyway.
-      q = q.contains('localId', trimmedNumber);
-    }
-    return q;
+  const runSearch = async (trimmed: string, filter: LangFilter, pageOffset: number) => {
+    const { data, error: searchError } = await supabase.rpc('search_cards', {
+      search_query: trimmed,
+      languages: filter === 'all' ? null : [filter],
+      page_limit: PAGE_SIZE,
+      page_offset: pageOffset,
+    });
+    if (searchError) throw searchError;
+    return (data as SearchResult[]) ?? [];
   };
 
   const handleSearch = async () => {
@@ -71,15 +81,36 @@ export default function Search() {
     setError(null);
     loadingMoreRef.current = false;
     try {
-      const cards = ((await tcgdex.card.list(buildQuery(1))) as CardBrief[]) ?? [];
+      const cards = await runSearch(trimmed, langFilter, 0);
       setResults(cards);
-      setPage(1);
+      setPage(0);
       setHasMore(cards.length === PAGE_SIZE);
-    } catch {
+    } catch (e) {
+      console.error('search_cards error:', e);
       setError(t('search.failed'));
     } finally {
       setLoading(false);
       setSearched(true);
+    }
+  };
+
+  const handleFilterChange = (filter: LangFilter) => {
+    setLangFilter(filter);
+    if (query.trim() && searched) {
+      setLoading(true);
+      setError(null);
+      loadingMoreRef.current = false;
+      runSearch(query.trim(), filter, 0)
+        .then((cards) => {
+          setResults(cards);
+          setPage(0);
+          setHasMore(cards.length === PAGE_SIZE);
+        })
+        .catch((e) => {
+          console.error('search_cards error:', e);
+          setError(t('search.failed'));
+        })
+        .finally(() => setLoading(false));
     }
   };
 
@@ -89,15 +120,15 @@ export default function Search() {
     setLoadingMore(true);
     try {
       const nextPage = page + 1;
-      const cards = ((await tcgdex.card.list(buildQuery(nextPage))) as CardBrief[]) ?? [];
+      const cards = await runSearch(query.trim(), langFilter, nextPage * PAGE_SIZE);
       setResults((prev) => {
         const seen = new Set(prev.map((c) => c.id));
         return [...prev, ...cards.filter((c) => !seen.has(c.id))];
       });
       setPage(nextPage);
       setHasMore(cards.length === PAGE_SIZE);
-    } catch {
-      // Silently stop paginating on error; the user already has results shown.
+    } catch (e) {
+      console.error('search_cards loadMore error:', e);
       setHasMore(false);
     } finally {
       loadingMoreRef.current = false;
@@ -117,19 +148,23 @@ export default function Search() {
           onSubmitEditing={handleSearch}
           returnKeyType="search"
         />
-        <TextInput
-          style={[styles.input, styles.numberInput]}
-          placeholder={t('search.numberPlaceholder')}
-          placeholderTextColor={colors.textMuted}
-          value={number}
-          onChangeText={setNumber}
-          onSubmitEditing={handleSearch}
-          autoCapitalize="characters"
-          returnKeyType="search"
-        />
         <Pressable style={styles.searchButton} onPress={handleSearch}>
           <Text style={styles.searchButtonText}>{t('search.button')}</Text>
         </Pressable>
+      </View>
+
+      <View style={styles.filterRow}>
+        {(['all', 'en', 'ja'] as LangFilter[]).map((f) => (
+          <Pressable
+            key={f}
+            style={[styles.filterChip, langFilter === f && styles.filterChipActive]}
+            onPress={() => handleFilterChange(f)}
+          >
+            <Text style={[styles.filterChipText, langFilter === f && styles.filterChipTextActive]}>
+              {f === 'all' ? 'All' : f.toUpperCase()}
+            </Text>
+          </Pressable>
+        ))}
       </View>
 
       {loading && <ActivityIndicator color={colors.primary} style={styles.loading} />}
@@ -143,9 +178,17 @@ export default function Search() {
         onEndReached={loadMore}
         renderItem={({ item }) => (
           <Pressable style={styles.resultRow} onPress={() => router.push(`/card/${item.id}`)}>
-            <ResultThumb image={item.image} />
-            <Text style={styles.resultName}>{item.name}</Text>
-            <Text style={styles.resultNumber}>#{item.localId}</Text>
+            <ResultThumb image={item.image_url} />
+            <View style={styles.resultInfo}>
+              <Text style={styles.resultName}>{item.name}</Text>
+              {item.name_en && item.name_en !== item.name && (
+                <Text style={styles.resultNameEn}>{item.name_en}</Text>
+              )}
+              <Text style={styles.resultMeta}>
+                {item.set_name} · #{item.number}
+              </Text>
+            </View>
+            <Text style={styles.langBadge}>{item.catalog_language.toUpperCase()}</Text>
           </Pressable>
         )}
         ListFooterComponent={loadingMore ? <ActivityIndicator color={colors.primary} /> : null}
@@ -182,9 +225,6 @@ const styles = StyleSheet.create({
   nameInput: {
     flex: 1,
   },
-  numberInput: {
-    width: 64,
-  },
   searchButton: {
     backgroundColor: colors.primary,
     borderRadius: 8,
@@ -192,6 +232,30 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   searchButtonText: {
+    color: colors.onAccent,
+    fontWeight: '700',
+  },
+  filterRow: {
+    flexDirection: 'row',
+    gap: 8,
+    marginTop: 10,
+  },
+  filterChip: {
+    borderWidth: 1,
+    borderColor: colors.border,
+    borderRadius: 14,
+    paddingHorizontal: 14,
+    paddingVertical: 6,
+  },
+  filterChipActive: {
+    backgroundColor: colors.primary,
+    borderColor: colors.primary,
+  },
+  filterChipText: {
+    color: colors.textMuted,
+    fontSize: 13,
+  },
+  filterChipTextActive: {
     color: colors.onAccent,
     fontWeight: '700',
   },
@@ -226,13 +290,32 @@ const styles = StyleSheet.create({
     borderRadius: 4,
     backgroundColor: colors.border,
   },
+  resultInfo: {
+    flex: 1,
+    gap: 2,
+  },
   resultName: {
     color: colors.text,
     fontSize: 15,
-    flex: 1,
   },
-  resultNumber: {
+  resultNameEn: {
     color: colors.textMuted,
-    fontSize: 13,
+    fontSize: 12,
+    fontStyle: 'italic',
+  },
+  resultMeta: {
+    color: colors.textMuted,
+    fontSize: 12,
+  },
+  langBadge: {
+    color: colors.text,
+    backgroundColor: colors.background,
+    borderWidth: 1,
+    borderColor: colors.border,
+    borderRadius: 10,
+    paddingHorizontal: 6,
+    paddingVertical: 2,
+    fontSize: 11,
+    fontWeight: '700',
   },
 });

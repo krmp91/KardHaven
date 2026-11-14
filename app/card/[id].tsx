@@ -1,6 +1,5 @@
-import { FunctionsHttpError } from '@supabase/supabase-js';
 import { Redirect, useLocalSearchParams } from 'expo-router';
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useState } from 'react';
 import {
   ActivityIndicator,
   Image,
@@ -17,31 +16,27 @@ import { supabase } from '../../lib/supabase';
 import { cardImageUrl, tcgdex } from '../../lib/tcgdex';
 import { colors } from '../../lib/theme';
 
-type TCGdexCard = {
+type CardRow = {
   id: string;
+  tcgdex_id: string;
+  catalog_language: string;
   name: string;
-  image?: string;
-  rarity?: string;
-  localId?: string;
-  types?: string[];
-  hp?: number;
-  set: {
-    id: string;
-    name: string;
-    logo?: string;
-    symbol?: string;
-    cardCount?: { official?: number; total?: number };
-  };
-  variants?: {
-    normal?: boolean;
-    holo?: boolean;
-    reverse?: boolean;
-    firstEdition?: boolean;
-    wPromo?: boolean;
-  };
+  number: string | null;
+  rarity: string | null;
+  image_url: string | null;
+  category: string | null;
+  sets: { name: string } | null;
 };
 
-function availableFinishes(variants: TCGdexCard['variants']): CardFinish[] {
+type TCGdexVariants = {
+  normal?: boolean;
+  holo?: boolean;
+  reverse?: boolean;
+  firstEdition?: boolean;
+  wPromo?: boolean;
+};
+
+function availableFinishes(variants: TCGdexVariants | null): CardFinish[] {
   if (!variants) return ['normal'];
   const finishes: CardFinish[] = [];
   if (variants.normal) finishes.push('normal');
@@ -56,7 +51,8 @@ export default function CardDetail() {
   const { session } = useAuth();
   const { t } = useLanguage();
 
-  const [card, setCard] = useState<TCGdexCard | null>(null);
+  const [card, setCard] = useState<CardRow | null>(null);
+  const [finishes, setFinishes] = useState<CardFinish[]>(['normal']);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
@@ -70,29 +66,52 @@ export default function CardDetail() {
 
   useEffect(() => {
     let cancelled = false;
-    setLoading(true);
-    setError(null);
-    tcgdex.card
-      .get(id)
-      .then((result) => {
-        if (cancelled) return;
-        const fetched = result as unknown as TCGdexCard;
-        setCard(fetched);
-        setFinish(availableFinishes(fetched.variants)[0]);
-      })
-      .catch((err) => {
-        console.error('Failed to fetch card detail:', id, err);
-        if (!cancelled) setError(`${t('card.loadErrorPrefix')}: ${err?.message ?? '?'}`);
-      })
-      .finally(() => {
-        if (!cancelled) setLoading(false);
-      });
+
+    (async () => {
+      setLoading(true);
+      setError(null);
+
+      const { data, error: fetchError } = await supabase
+        .from('cards')
+        .select('id, tcgdex_id, catalog_language, name, number, rarity, image_url, category, sets(name)')
+        .eq('id', id)
+        .single();
+
+      if (cancelled) return;
+      if (fetchError || !data) {
+        setError(t('card.notFound'));
+        setLoading(false);
+        return;
+      }
+
+      const fetched = data as unknown as CardRow;
+      setCard(fetched);
+      setCardLanguage(fetched.catalog_language.toUpperCase() as CardLanguage);
+
+      // Variant availability (normal/holo/reverse) isn't stored in our catalog — fetch
+      // it live from TCGdex, in the same language/id as this specific printing.
+      try {
+        tcgdex.setLang(fetched.catalog_language as any);
+        const live = await tcgdex.card.get(fetched.tcgdex_id);
+        const liveFinishes = availableFinishes((live as any)?.variants ?? null);
+        if (!cancelled) {
+          setFinishes(liveFinishes);
+          setFinish(liveFinishes[0]);
+        }
+      } catch (err) {
+        console.error('Failed to fetch live variants:', fetched.tcgdex_id, err);
+        // Not fatal — fall back to a single generic finish option.
+      } finally {
+        tcgdex.setLang('en');
+      }
+
+      setLoading(false);
+    })();
+
     return () => {
       cancelled = true;
     };
   }, [id]);
-
-  const finishes = useMemo(() => availableFinishes(card?.variants), [card]);
 
   if (!session) {
     return <Redirect href="/login" />;
@@ -118,24 +137,6 @@ export default function CardDetail() {
     setAdding(true);
     setAddResult(null);
 
-    const { error: syncError } = await supabase.functions.invoke('sync-card', {
-      body: { cardId: card.id },
-    });
-
-    if (syncError) {
-      console.error('sync-card invoke error:', syncError);
-      if (syncError instanceof FunctionsHttpError) {
-        try {
-          console.error('sync-card error body:', await syncError.context.json());
-        } catch (e) {
-          console.error('sync-card error body (not JSON):', await syncError.context.text().catch(() => '?'));
-        }
-      }
-      setAdding(false);
-      setAddResult('error');
-      return;
-    }
-
     const { error: insertError } = await supabase.from('collection_items').insert({
       user_id: session!.user.id,
       card_id: card.id,
@@ -155,17 +156,17 @@ export default function CardDetail() {
 
   return (
     <ScrollView style={styles.container} contentContainerStyle={styles.content}>
-      {card.image && !imageFailed ? (
+      {card.image_url && !imageFailed ? (
         <Image
-          source={{ uri: cardImageUrl(card.image, 'high') }}
+          source={{ uri: cardImageUrl(card.image_url, 'high') }}
           style={styles.image}
           resizeMode="contain"
           onError={(e) => {
-            console.error('Failed to load card image:', card.image, e.nativeEvent.error);
+            console.error('Failed to load card image:', card.image_url, e.nativeEvent.error);
             setImageFailed(true);
           }}
         />
-      ) : card.image && imageFailed ? (
+      ) : card.image_url && imageFailed ? (
         <View style={[styles.image, styles.imageFallback]}>
           <Text style={styles.error}>{t('card.imageError')}</Text>
         </View>
@@ -173,7 +174,7 @@ export default function CardDetail() {
 
       <Text style={styles.name}>{card.name}</Text>
       <Text style={styles.setName}>
-        {card.set.name} · #{card.localId}
+        {card.sets?.name} · #{card.number}
       </Text>
       {card.rarity && <Text style={styles.rarity}>{card.rarity}</Text>}
 
