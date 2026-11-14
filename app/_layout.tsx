@@ -13,6 +13,7 @@ export default function RootLayout() {
             name="card/[id]"
             options={{
               headerShown: true,
+              headerTransparent: false,
               title: '',
               headerStyle: { backgroundColor: colors.background },
               headerTintColor: colors.text,
@@ -22,6 +23,7 @@ export default function RootLayout() {
             name="collection/[id]"
             options={{
               headerShown: true,
+              headerTransparent: false,
               title: '',
               headerStyle: { backgroundColor: colors.background },
               headerTintColor: colors.text,

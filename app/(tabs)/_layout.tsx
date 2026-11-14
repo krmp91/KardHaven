@@ -35,28 +35,28 @@ export default function TabsLayout() {
         name="index"
         options={{
           title: t('tabs.collection'),
-          tabBarIcon: ({ color, size }) => <Ionicons name="albums" color={color} size={size} />,
+          tabBarIcon: ({ color, size }) => <Ionicons name="albums" color={color as string} size={size} />,
         }}
       />
       <Tabs.Screen
         name="search"
         options={{
           title: t('tabs.search'),
-          tabBarIcon: ({ color, size }) => <Ionicons name="search" color={color} size={size} />,
+          tabBarIcon: ({ color, size }) => <Ionicons name="search" color={color as string} size={size} />,
         }}
       />
       <Tabs.Screen
         name="wishlist"
         options={{
           title: t('tabs.wishlist'),
-          tabBarIcon: ({ color, size }) => <Ionicons name="heart" color={color} size={size} />,
+          tabBarIcon: ({ color, size }) => <Ionicons name="heart" color={color as string} size={size} />,
         }}
       />
       <Tabs.Screen
         name="profile"
         options={{
           title: t('tabs.profile'),
-          tabBarIcon: ({ color, size }) => <Ionicons name="person" color={color} size={size} />,
+          tabBarIcon: ({ color, size }) => <Ionicons name="person" color={color as string} size={size} />,
         }}
       />
     </Tabs>
