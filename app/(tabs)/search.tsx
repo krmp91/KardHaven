@@ -228,11 +228,12 @@ export default function Search() {
             <ResultThumb image={item.image_url} />
             <View style={styles.resultInfo}>
               {/* Non-English cards lead with the English Pokémon name and card number,
-                  so they can be identified without reading the card's own language. */}
+                  so they can be identified without reading the card's own language.
+                  Japanese cards print the set code (e.g. "SM11a") next to the number. */}
               {item.catalog_language !== 'en' && item.name_en ? (
                 <>
                   <Text style={styles.resultName}>
-                    {item.name_en} #{item.number}
+                    {item.name_en} · {item.set_tcgdex_id} ({item.number})
                   </Text>
                   <Text style={styles.resultNameEn}>{item.name}</Text>
                 </>
