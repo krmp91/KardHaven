@@ -42,5 +42,11 @@ export function cardImageUrl(
   extension: 'webp' | 'png' = 'webp'
 ) {
   if (!image) return undefined;
+  // Cards TCGdex has no image for get one from pokemontcg.io or TCGplayer instead (see
+  // scripts/match-images.mjs). Those are stored as complete URLs to the small image.
+  if (/\.(png|jpg)$/.test(image)) {
+    if (quality === 'low') return image;
+    return image.replace(/_200w\.jpg$/, '_in_1000x1000.jpg').replace(/\.png$/, '_hires.png');
+  }
   return `${image}/${quality}.${extension}`;
 }

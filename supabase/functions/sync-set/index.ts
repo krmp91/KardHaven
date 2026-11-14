@@ -99,7 +99,9 @@ Deno.serve(async (req) => {
           name: card.name,
           number: card.localId ?? null,
           rarity: card.rarity ?? null,
-          image_url: card.image ?? null,
+          // Left out when TCGdex has no image, so a re-sync doesn't wipe an image
+          // filled in from another source (scripts/match-images.mjs).
+          ...(card.image ? { image_url: card.image } : {}),
           types: card.types ?? null,
           dex_ids: card.dexId ?? null,
         },
