@@ -49,8 +49,11 @@ const translations = {
       quickAddSkip: 'Ved ikke – spring over',
     },
     wishlist: {
-      title: 'Ønskeliste',
-      description: 'Her kommer de kort, du ønsker dig, når kortkataloget er koblet på.',
+      empty: 'Din ønskeliste er tom. Åbn et kort under Søg-fanen for at sætte det på listen.',
+      loadError: 'Kunne ikke hente din ønskeliste.',
+      removeError: 'Kortet kunne ikke fjernes. Prøv igen.',
+      add: '♡ Sæt på ønskeliste',
+      remove: '♥ På ønskelisten – fjern',
     },
     profile: {
       signOut: 'Log ud',
@@ -117,8 +120,11 @@ const translations = {
       quickAddSkip: "Don't know – skip",
     },
     wishlist: {
-      title: 'Wishlist',
-      description: 'The cards you wish for will show up here once the catalog is fully wired up.',
+      empty: 'Your wishlist is empty. Open a card under the Search tab to add it.',
+      loadError: "Couldn't load your wishlist.",
+      removeError: "Couldn't remove the card. Try again.",
+      add: '♡ Add to wishlist',
+      remove: '♥ On your wishlist – remove',
     },
     profile: {
       signOut: 'Sign out',

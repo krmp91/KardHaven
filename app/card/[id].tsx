@@ -63,6 +63,23 @@ export default function CardDetail() {
   const [adding, setAdding] = useState(false);
   const [addResult, setAddResult] = useState<'ok' | 'error' | null>(null);
   const [imageFailed, setImageFailed] = useState(false);
+  const [wished, setWished] = useState(false);
+  const [wishBusy, setWishBusy] = useState(false);
+
+  useEffect(() => {
+    let cancelled = false;
+    supabase
+      .from('wishlists')
+      .select('id')
+      .eq('card_id', id)
+      .limit(1)
+      .then(({ data }) => {
+        if (!cancelled) setWished((data ?? []).length > 0);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [id]);
 
   useEffect(() => {
     let cancelled = false;
@@ -152,6 +169,20 @@ export default function CardDetail() {
 
     setAdding(false);
     setAddResult(insertError ? 'error' : 'ok');
+  };
+
+  const toggleWish = async () => {
+    setWishBusy(true);
+    const { error: wishError } = wished
+      ? await supabase.from('wishlists').delete().eq('card_id', card.id)
+      : await supabase.from('wishlists').insert({ user_id: session!.user.id, card_id: card.id });
+    setWishBusy(false);
+    if (wishError) {
+      console.error('wishlists toggle error:', wishError);
+      setAddResult('error');
+      return;
+    }
+    setWished(!wished);
   };
 
   return (
@@ -247,6 +278,12 @@ export default function CardDetail() {
         ) : (
           <Text style={styles.addButtonText}>{t('card.addButton')}</Text>
         )}
+      </Pressable>
+
+      <Pressable style={styles.wishButton} onPress={toggleWish} disabled={wishBusy}>
+        <Text style={[styles.wishButtonText, wished && styles.wishButtonTextActive]}>
+          {t(wished ? 'wishlist.remove' : 'wishlist.add')}
+        </Text>
       </Pressable>
 
       {addResult === 'ok' && <Text style={styles.success}>{t('card.addSuccess')}</Text>}
@@ -362,6 +399,21 @@ const styles = StyleSheet.create({
   },
   addButtonText: {
     color: colors.onAccent,
+    fontWeight: '700',
+  },
+  wishButton: {
+    width: '100%',
+    borderWidth: 1,
+    borderColor: colors.border,
+    borderRadius: 8,
+    paddingVertical: 12,
+    alignItems: 'center',
+  },
+  wishButtonText: {
+    color: colors.text,
+  },
+  wishButtonTextActive: {
+    color: colors.favorite,
     fontWeight: '700',
   },
   success: {
