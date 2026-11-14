@@ -22,6 +22,7 @@ type CollectionItem = {
   variant: CardFinish;
   condition: CardCondition | null;
   language: CardLanguage;
+  purchase_price_per_unit: number | null;
   cards: {
     name: string;
     image_url: string | null;
@@ -40,7 +41,9 @@ export default function Collection() {
   const load = useCallback(async () => {
     const { data, error: fetchError } = await supabase
       .from('collection_items')
-      .select('id, quantity, variant, condition, language, cards(name, image_url, sets(name, name_en))')
+      .select(
+        'id, quantity, variant, condition, language, purchase_price_per_unit, cards(name, image_url, sets(name, name_en))'
+      )
       .order('created_at', { ascending: false });
 
     if (fetchError) {
@@ -102,6 +105,11 @@ export default function Collection() {
                 <Text style={styles.badge}>{t(`finish.${item.variant}`)}</Text>
                 {item.condition && <Text style={styles.badge}>{item.condition}</Text>}
                 <Text style={styles.badge}>×{item.quantity}</Text>
+                {item.purchase_price_per_unit !== null && (
+                  <Text style={styles.badge}>
+                    {item.purchase_price_per_unit.toFixed(2).replace('.', ',')} kr.
+                  </Text>
+                )}
               </View>
             </View>
           </Pressable>

@@ -8,6 +8,7 @@ import {
   ScrollView,
   StyleSheet,
   Text,
+  TextInput,
   View,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -25,12 +26,32 @@ type CollectionItemDetail = {
   variant: CardFinish;
   condition: CardCondition | null;
   language: CardLanguage;
+  purchase_price_per_unit: number | null;
+  purchase_date: string | null;
   cards: {
     name: string;
     image_url: string | null;
     sets: { name: string; name_en: string | null } | null;
   } | null;
 };
+
+// The database stores dates as YYYY-MM-DD; the form shows and accepts DD-MM-YYYY.
+function isoToDisplay(iso: string) {
+  const [y, m, d] = iso.split('-');
+  return `${d}-${m}-${y}`;
+}
+
+// Returns null for anything that isn't a real calendar date.
+function displayToIso(text: string) {
+  const match = text.trim().match(/^(\d{1,2})[-/.](\d{1,2})[-/.](\d{4})$/);
+  if (!match) return null;
+  const [d, m, y] = [Number(match[1]), Number(match[2]), Number(match[3])];
+  const date = new Date(Date.UTC(y, m - 1, d));
+  if (date.getUTCFullYear() !== y || date.getUTCMonth() !== m - 1 || date.getUTCDate() !== d) {
+    return null;
+  }
+  return date.toISOString().slice(0, 10);
+}
 
 export default function EditCollectionItem() {
   const { id } = useLocalSearchParams<{ id: string }>();
@@ -47,6 +68,8 @@ export default function EditCollectionItem() {
   const [condition, setCondition] = useState<CardCondition | null>(null);
   const [cardLanguage, setCardLanguage] = useState<CardLanguage>('EN');
   const [quantity, setQuantity] = useState(1);
+  const [price, setPrice] = useState('');
+  const [purchaseDate, setPurchaseDate] = useState('');
   const [saving, setSaving] = useState(false);
   const [deleting, setDeleting] = useState(false);
 
@@ -58,7 +81,9 @@ export default function EditCollectionItem() {
       setError(null);
       const { data, error: fetchError } = await supabase
         .from('collection_items')
-        .select('id, quantity, variant, condition, language, cards(name, image_url, sets(name, name_en))')
+        .select(
+          'id, quantity, variant, condition, language, purchase_price_per_unit, purchase_date, cards(name, image_url, sets(name, name_en))'
+        )
         .eq('id', id)
         .single();
 
@@ -72,6 +97,12 @@ export default function EditCollectionItem() {
         setCondition(fetched.condition);
         setCardLanguage(fetched.language);
         setQuantity(fetched.quantity);
+        setPrice(
+          fetched.purchase_price_per_unit === null
+            ? ''
+            : String(fetched.purchase_price_per_unit).replace('.', ',')
+        );
+        setPurchaseDate(fetched.purchase_date ? isoToDisplay(fetched.purchase_date) : '');
       }
       setLoading(false);
     })();
@@ -98,10 +129,29 @@ export default function EditCollectionItem() {
   }
 
   const handleSave = async () => {
+    // Both fields are optional; empty means "not recorded".
+    const priceValue = price.trim() === '' ? null : Number(price.trim().replace(',', '.'));
+    if (priceValue !== null && (!Number.isFinite(priceValue) || priceValue < 0)) {
+      Alert.alert(t('collection.invalidPrice'));
+      return;
+    }
+    const dateValue = purchaseDate.trim() === '' ? null : displayToIso(purchaseDate);
+    if (purchaseDate.trim() !== '' && dateValue === null) {
+      Alert.alert(t('collection.invalidDate'));
+      return;
+    }
+
     setSaving(true);
     const { error: updateError } = await supabase
       .from('collection_items')
-      .update({ variant: finish, condition, language: cardLanguage, quantity })
+      .update({
+        variant: finish,
+        condition,
+        language: cardLanguage,
+        quantity,
+        purchase_price_per_unit: priceValue,
+        purchase_date: dateValue,
+      })
       .eq('id', id);
     setSaving(false);
 
@@ -142,6 +192,7 @@ export default function EditCollectionItem() {
     <ScrollView
       style={styles.container}
       contentContainerStyle={[styles.content, { paddingBottom: 20 + insets.bottom }]}
+      keyboardShouldPersistTaps="handled"
     >
       {item.cards?.image_url ? (
         <Image
@@ -213,6 +264,42 @@ export default function EditCollectionItem() {
           <Text style={styles.stepperValue}>{quantity}</Text>
           <Pressable style={styles.stepperButton} onPress={() => setQuantity((q) => q + 1)}>
             <Text style={styles.stepperButtonText}>+</Text>
+          </Pressable>
+        </View>
+      </View>
+
+      <View style={styles.section}>
+        <Text style={styles.sectionTitle}>{t('collection.purchasePriceLabel')}</Text>
+        <TextInput
+          style={styles.input}
+          value={price}
+          onChangeText={setPrice}
+          keyboardType="decimal-pad"
+          placeholder="0,00"
+          placeholderTextColor={colors.textMuted}
+        />
+      </View>
+
+      <View style={styles.section}>
+        <Text style={styles.sectionTitle}>{t('collection.purchaseDateLabel')}</Text>
+        <View style={styles.dateRow}>
+          <TextInput
+            style={[styles.input, styles.dateInput]}
+            value={purchaseDate}
+            onChangeText={setPurchaseDate}
+            keyboardType="numbers-and-punctuation"
+            placeholder={t('collection.purchaseDatePlaceholder')}
+            placeholderTextColor={colors.textMuted}
+          />
+          <Pressable
+            style={styles.chip}
+            onPress={() => {
+              const now = new Date();
+              const pad = (n: number) => String(n).padStart(2, '0');
+              setPurchaseDate(`${pad(now.getDate())}-${pad(now.getMonth() + 1)}-${now.getFullYear()}`);
+            }}
+          >
+            <Text style={styles.chipText}>{t('collection.today')}</Text>
           </Pressable>
         </View>
       </View>
@@ -321,6 +408,23 @@ const styles = StyleSheet.create({
     fontSize: 16,
     minWidth: 24,
     textAlign: 'center',
+  },
+  input: {
+    borderWidth: 1,
+    borderColor: colors.border,
+    backgroundColor: colors.surface,
+    color: colors.text,
+    borderRadius: 8,
+    paddingHorizontal: 14,
+    paddingVertical: 10,
+  },
+  dateRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+  },
+  dateInput: {
+    flex: 1,
   },
   saveButton: {
     marginTop: 20,
