@@ -226,9 +226,22 @@ export default function Search() {
           <Pressable style={styles.resultRow} onPress={() => router.push(`/card/${item.id}`)}>
             <ResultThumb image={item.image_url} />
             <View style={styles.resultInfo}>
-              <Text style={styles.resultName}>{item.name}</Text>
-              {item.name_en && item.name_en !== item.name && (
-                <Text style={styles.resultNameEn}>{item.name_en}</Text>
+              {/* Non-English cards lead with the English Pokémon name and card number,
+                  so they can be identified without reading the card's own language. */}
+              {item.catalog_language !== 'en' && item.name_en ? (
+                <>
+                  <Text style={styles.resultName}>
+                    {item.name_en} #{item.number}
+                  </Text>
+                  <Text style={styles.resultNameEn}>{item.name}</Text>
+                </>
+              ) : (
+                <>
+                  <Text style={styles.resultName}>{item.name}</Text>
+                  {item.name_en && item.name_en !== item.name && (
+                    <Text style={styles.resultNameEn}>{item.name_en}</Text>
+                  )}
+                </>
               )}
               <Text style={styles.resultMeta}>
                 {item.set_name} · #{item.number}
@@ -264,7 +277,11 @@ export default function Search() {
       >
         <Pressable style={styles.backdrop} onPress={() => setAdding(null)}>
           <Pressable style={styles.sheet} onPress={() => {}}>
-            <Text style={styles.sheetTitle}>{adding?.name}</Text>
+            <Text style={styles.sheetTitle}>
+              {adding && adding.catalog_language !== 'en' && adding.name_en
+                ? `${adding.name_en} · ${adding.name}`
+                : adding?.name}
+            </Text>
             <Text style={styles.resultMeta}>
               {adding?.set_name} · #{adding?.number}
             </Text>
