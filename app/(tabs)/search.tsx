@@ -36,6 +36,8 @@ type SearchResult = {
 type LangFilter = 'all' | 'en' | 'ja';
 
 const PAGE_SIZE = 50;
+// Card ids per owned-count request, keeping the request URL short.
+const OWNED_BATCH = 50;
 
 function ResultThumb({ image }: { image?: string | null }) {
   const [failed, setFailed] = useState(false);
@@ -69,25 +71,46 @@ export default function Search() {
   const [error, setError] = useState<string | null>(null);
   const [searched, setSearched] = useState(false);
   const loadingMoreRef = useRef(false);
+  // The text and filter the shown results belong to. Paging uses these, not the
+  // live text box, so editing the box without searching doesn't mix in other results.
+  const activeSearchRef = useRef<{ text: string; filter: LangFilter } | null>(null);
+  // Bumped on every new search, so a slow response for an older search is dropped.
+  const searchIdRef = useRef(0);
   // card id -> how many copies the user owns, shown as a badge on each result.
   const [owned, setOwned] = useState<Record<string, number>>({});
+  const resultsRef = useRef<SearchResult[]>([]);
+  resultsRef.current = results;
   const [adding, setAdding] = useState<SearchResult | null>(null);
   const [saving, setSaving] = useState(false);
   const [addError, setAddError] = useState(false);
 
-  useFocusEffect(
-    useCallback(() => {
-      supabase
+  // Owned counts are fetched for the cards on screen only (in small batches), so the
+  // badge stays right no matter how large the collection is.
+  const loadOwned = useCallback(async (cardIds: string[], replace: boolean) => {
+    const counts: Record<string, number> = {};
+    for (const id of cardIds) counts[id] = 0;
+    for (let i = 0; i < cardIds.length; i += OWNED_BATCH) {
+      const { data, error: ownedError } = await supabase
         .from('collection_items')
         .select('card_id, quantity')
-        .then(({ data }) => {
-          const counts: Record<string, number> = {};
-          for (const row of data ?? []) {
-            counts[row.card_id] = (counts[row.card_id] ?? 0) + row.quantity;
-          }
-          setOwned(counts);
-        });
-    }, [])
+        .in('card_id', cardIds.slice(i, i + OWNED_BATCH));
+      if (ownedError) {
+        console.error('collection_items owned counts error:', ownedError);
+        return;
+      }
+      for (const row of data ?? []) {
+        counts[row.card_id] = (counts[row.card_id] ?? 0) + row.quantity;
+      }
+    }
+    setOwned((prev) => (replace ? counts : { ...prev, ...counts }));
+  }, []);
+
+  useFocusEffect(
+    useCallback(() => {
+      // Coming back from a card page: refresh the badges for the results on screen.
+      const ids = resultsRef.current.map((c) => c.id);
+      if (ids.length > 0) loadOwned(ids, true);
+    }, [loadOwned])
   );
 
   const quickAdd = async (condition: CardCondition | null) => {
@@ -123,66 +146,79 @@ export default function Search() {
     return (data as SearchResult[]) ?? [];
   };
 
-  const handleSearch = async () => {
-    const trimmed = query.trim();
-    if (!trimmed) return;
-
+  const startSearch = async (text: string, filter: LangFilter) => {
+    const searchId = ++searchIdRef.current;
+    activeSearchRef.current = { text, filter };
     setLoading(true);
     setError(null);
+    setHasMore(false);
     loadingMoreRef.current = false;
+    setLoadingMore(false);
     try {
-      const cards = await runSearch(trimmed, langFilter, 0);
+      const cards = await runSearch(text, filter, 0);
+      if (searchId !== searchIdRef.current) return;
       setResults(cards);
       setPage(0);
       setHasMore(cards.length === PAGE_SIZE);
+      loadOwned(
+        cards.map((c) => c.id),
+        true
+      );
     } catch (e) {
+      if (searchId !== searchIdRef.current) return;
       console.error('search_cards error:', e);
       setError(t('search.failed'));
     } finally {
-      setLoading(false);
-      setSearched(true);
+      if (searchId === searchIdRef.current) {
+        setLoading(false);
+        setSearched(true);
+      }
     }
+  };
+
+  const handleSearch = () => {
+    const trimmed = query.trim();
+    if (!trimmed) return;
+    startSearch(trimmed, langFilter);
   };
 
   const handleFilterChange = (filter: LangFilter) => {
     setLangFilter(filter);
-    if (query.trim() && searched) {
-      setLoading(true);
-      setError(null);
-      loadingMoreRef.current = false;
-      runSearch(query.trim(), filter, 0)
-        .then((cards) => {
-          setResults(cards);
-          setPage(0);
-          setHasMore(cards.length === PAGE_SIZE);
-        })
-        .catch((e) => {
-          console.error('search_cards error:', e);
-          setError(t('search.failed'));
-        })
-        .finally(() => setLoading(false));
+    // Re-run the search the results came from, with the new filter.
+    if (activeSearchRef.current && searched) {
+      startSearch(activeSearchRef.current.text, filter);
     }
   };
 
   const loadMore = async () => {
-    if (loadingMoreRef.current || !hasMore || loading) return;
+    const active = activeSearchRef.current;
+    if (!active || loadingMoreRef.current || !hasMore || loading) return;
+    const searchId = searchIdRef.current;
     loadingMoreRef.current = true;
     setLoadingMore(true);
     try {
       const nextPage = page + 1;
-      const cards = await runSearch(query.trim(), langFilter, nextPage * PAGE_SIZE);
+      const cards = await runSearch(active.text, active.filter, nextPage * PAGE_SIZE);
+      if (searchId !== searchIdRef.current) return;
       setResults((prev) => {
         const seen = new Set(prev.map((c) => c.id));
         return [...prev, ...cards.filter((c) => !seen.has(c.id))];
       });
       setPage(nextPage);
       setHasMore(cards.length === PAGE_SIZE);
+      loadOwned(
+        cards.map((c) => c.id),
+        false
+      );
     } catch (e) {
+      if (searchId !== searchIdRef.current) return;
       console.error('search_cards loadMore error:', e);
       setHasMore(false);
     } finally {
-      loadingMoreRef.current = false;
-      setLoadingMore(false);
+      if (searchId === searchIdRef.current) {
+        loadingMoreRef.current = false;
+        setLoadingMore(false);
+      }
     }
   };
 

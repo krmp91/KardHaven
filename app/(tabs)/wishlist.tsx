@@ -2,6 +2,7 @@ import { useFocusEffect, useRouter } from 'expo-router';
 import { useCallback, useState } from 'react';
 import { ActivityIndicator, FlatList, Image, Pressable, StyleSheet, Text, View } from 'react-native';
 import { useLanguage } from '../../lib/i18n';
+import { fetchAll } from '../../lib/fetchAll';
 import { supabase } from '../../lib/supabase';
 import { cardImageUrl } from '../../lib/tcgdex';
 import { colors } from '../../lib/theme';
@@ -25,10 +26,14 @@ export default function Wishlist() {
   const [error, setError] = useState<string | null>(null);
 
   const load = useCallback(async () => {
-    const { data, error: fetchError } = await supabase
-      .from('wishlists')
-      .select('id, cards(id, name, number, image_url, sets(name, name_en))')
-      .order('created_at', { ascending: false });
+    const { data, error: fetchError } = await fetchAll((from, to) =>
+      supabase
+        .from('wishlists')
+        .select('id, cards(id, name, number, image_url, sets(name, name_en))')
+        .order('created_at', { ascending: false })
+        .order('id')
+        .range(from, to)
+    );
 
     if (fetchError) {
       setError(t('wishlist.loadError'));

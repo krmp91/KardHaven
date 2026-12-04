@@ -37,6 +37,9 @@ type TCGdexVariants = {
   wPromo?: boolean;
 };
 
+// How long to wait for TCGdex's variant list before keeping the plain "Normal" option.
+const VARIANTS_TIMEOUT_MS = 8000;
+
 function availableFinishes(variants: TCGdexVariants | null): CardFinish[] {
   if (!variants) return ['normal'];
   const finishes: CardFinish[] = [];
@@ -56,6 +59,7 @@ export default function CardDetail() {
 
   const [card, setCard] = useState<CardRow | null>(null);
   const [finishes, setFinishes] = useState<CardFinish[]>(['normal']);
+  const [variantsLoading, setVariantsLoading] = useState(false);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
@@ -107,25 +111,34 @@ export default function CardDetail() {
       const fetched = data as unknown as CardRow;
       setCard(fetched);
       setCardLanguage(fetched.catalog_language.toUpperCase() as CardLanguage);
+      // Show the card right away; the variants below arrive from TCGdex afterwards,
+      // so a slow or unreachable TCGdex no longer holds the whole page.
+      setLoading(false);
 
       // Variant availability (normal/holo/reverse) isn't stored in our catalog — fetch
       // it live from TCGdex, in the same language/id as this specific printing.
+      setVariantsLoading(true);
       try {
         tcgdex.setLang(fetched.catalog_language as any);
-        const live = await tcgdex.card.get(fetched.tcgdex_id);
+        const live = await Promise.race([
+          tcgdex.card.get(fetched.tcgdex_id),
+          new Promise<never>((_, reject) =>
+            setTimeout(() => reject(new Error('TCGdex timeout')), VARIANTS_TIMEOUT_MS)
+          ),
+        ]);
         const liveFinishes = availableFinishes((live as any)?.variants ?? null);
         if (!cancelled) {
           setFinishes(liveFinishes);
-          setFinish(liveFinishes[0]);
+          // Keep what the user already picked if this card has it.
+          setFinish((current) => (liveFinishes.includes(current) ? current : liveFinishes[0]));
         }
       } catch (err) {
         console.error('Failed to fetch live variants:', fetched.tcgdex_id, err);
         // Not fatal — fall back to a single generic finish option.
       } finally {
         tcgdex.setLang('en');
+        if (!cancelled) setVariantsLoading(false);
       }
-
-      setLoading(false);
     })();
 
     return () => {
@@ -216,7 +229,10 @@ export default function CardDetail() {
       {card.rarity && <Text style={styles.rarity}>{card.rarity}</Text>}
 
       <View style={styles.section}>
-        <Text style={styles.sectionTitle}>{t('card.variantLabel')}</Text>
+        <View style={styles.titleRow}>
+          <Text style={styles.sectionTitle}>{t('card.variantLabel')}</Text>
+          {variantsLoading && <ActivityIndicator size="small" color={colors.textMuted} />}
+        </View>
         <View style={styles.chipRow}>
           {finishes.map((f) => (
             <Pressable
@@ -347,6 +363,11 @@ const styles = StyleSheet.create({
   sectionTitle: {
     color: colors.text,
     fontWeight: '700',
+  },
+  titleRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
   },
   chipRow: {
     flexDirection: 'row',

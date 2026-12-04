@@ -12,6 +12,7 @@ import {
 } from 'react-native';
 import { type CardCondition, type CardFinish, type CardLanguage } from '../../lib/catalog';
 import { useLanguage } from '../../lib/i18n';
+import { fetchAll } from '../../lib/fetchAll';
 import { supabase } from '../../lib/supabase';
 import { cardImageUrl } from '../../lib/tcgdex';
 import { colors } from '../../lib/theme';
@@ -39,12 +40,16 @@ export default function Collection() {
   const [error, setError] = useState<string | null>(null);
 
   const load = useCallback(async () => {
-    const { data, error: fetchError } = await supabase
-      .from('collection_items')
-      .select(
-        'id, quantity, variant, condition, language, purchase_price_per_unit, cards(name, image_url, sets(name, name_en))'
-      )
-      .order('created_at', { ascending: false });
+    const { data, error: fetchError } = await fetchAll((from, to) =>
+      supabase
+        .from('collection_items')
+        .select(
+          'id, quantity, variant, condition, language, purchase_price_per_unit, cards(name, image_url, sets(name, name_en))'
+        )
+        .order('created_at', { ascending: false })
+        .order('id')
+        .range(from, to)
+    );
 
     if (fetchError) {
       setError(t('collection.loadError'));
