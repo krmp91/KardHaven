@@ -47,7 +47,6 @@ const translations = {
     search: {
       placeholder: 'Søg efter et kort...',
       numberPlaceholder: 'Nr.',
-      button: 'Søg',
       failed: 'Søgningen fejlede. Prøv igen.',
       noResults: 'Ingen kort fundet.',
       prompt: 'Søg efter et Pokémon-kort ovenfor.',
@@ -124,7 +123,6 @@ const translations = {
     search: {
       placeholder: 'Search for a card...',
       numberPlaceholder: 'No.',
-      button: 'Search',
       failed: 'The search failed. Try again.',
       noResults: 'No cards found.',
       prompt: 'Search for a Pokémon card above.',

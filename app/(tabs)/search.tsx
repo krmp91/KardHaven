@@ -1,5 +1,5 @@
 import { useFocusEffect, useRouter } from 'expo-router';
-import { useCallback, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   ActivityIndicator,
   FlatList,
@@ -36,6 +36,9 @@ type SearchResult = {
 type LangFilter = 'all' | 'en' | 'ja';
 
 const PAGE_SIZE = 50;
+// Search as you type: how long typing must pause, and how many letters are needed.
+const SEARCH_PAUSE_MS = 400;
+const MIN_SEARCH_CHARS = 2;
 // Card ids per owned-count request, keeping the request URL short.
 const OWNED_BATCH = 50;
 
@@ -176,11 +179,40 @@ export default function Search() {
     }
   };
 
+  const isActiveSearch = (text: string, filter: LangFilter) =>
+    activeSearchRef.current?.text === text && activeSearchRef.current?.filter === filter;
+
+  // Enter on the keyboard searches right away, without waiting for the pause.
   const handleSearch = () => {
     const trimmed = query.trim();
-    if (!trimmed) return;
+    if (!trimmed || isActiveSearch(trimmed, langFilter)) return;
     startSearch(trimmed, langFilter);
   };
+
+  // Search as you type: wait until typing pauses, and only from MIN_SEARCH_CHARS
+  // letters, so "charizard" sends one or two searches, not one per letter.
+  useEffect(() => {
+    const trimmed = query.trim();
+    if (trimmed.length === 0) {
+      // Box cleared: drop the results and any search still on its way.
+      searchIdRef.current++;
+      activeSearchRef.current = null;
+      setResults([]);
+      setHasMore(false);
+      setLoading(false);
+      setLoadingMore(false);
+      setError(null);
+      setSearched(false);
+      return;
+    }
+    if (trimmed.length < MIN_SEARCH_CHARS) return;
+    const timer = setTimeout(() => {
+      if (!isActiveSearch(trimmed, langFilter)) startSearch(trimmed, langFilter);
+    }, SEARCH_PAUSE_MS);
+    return () => clearTimeout(timer);
+    // Only typing starts a search here; the filter chips re-run it themselves.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [query]);
 
   const handleFilterChange = (filter: LangFilter) => {
     setLangFilter(filter);
@@ -233,10 +265,9 @@ export default function Search() {
           onChangeText={setQuery}
           onSubmitEditing={handleSearch}
           returnKeyType="search"
+          clearButtonMode="while-editing"
+          autoCorrect={false}
         />
-        <Pressable style={styles.searchButton} onPress={handleSearch}>
-          <Text style={styles.searchButtonText}>{t('search.button')}</Text>
-        </Pressable>
       </View>
 
       <View style={styles.filterRow}>
@@ -376,16 +407,6 @@ const styles = StyleSheet.create({
   },
   nameInput: {
     flex: 1,
-  },
-  searchButton: {
-    backgroundColor: colors.primary,
-    borderRadius: 8,
-    paddingHorizontal: 18,
-    justifyContent: 'center',
-  },
-  searchButtonText: {
-    color: colors.onAccent,
-    fontWeight: '700',
   },
   filterRow: {
     flexDirection: 'row',
