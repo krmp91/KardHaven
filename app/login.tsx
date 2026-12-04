@@ -39,7 +39,7 @@ export default function Login() {
     const result = mode === 'signIn' ? await signIn(email, password) : await signUp(email, password);
     setSubmitting(false);
     if (result.error) {
-      setError(result.error);
+      setError(friendlyAuthError(result.error, t));
     } else if (mode === 'signUp') {
       setError(t('login.confirmEmailNotice'));
     }
@@ -89,6 +89,20 @@ export default function Login() {
       </Text>
     </View>
   );
+}
+
+// Supabase's sign-in errors are English sentences; show the common ones in the app's
+// language, and anything else as it came.
+function friendlyAuthError(message: string, t: (key: string) => string): string {
+  const m = message.toLowerCase();
+  if (m.includes('invalid login credentials')) return t('login.errorCredentials');
+  if (m.includes('email not confirmed')) return t('login.errorNotConfirmed');
+  if (m.includes('already registered') || m.includes('already been registered')) return t('login.errorExists');
+  if (m.includes('password should be at least')) return t('login.errorShortPassword');
+  if (m.includes('invalid format') || m.includes('email address') && m.includes('invalid')) return t('login.errorEmail');
+  if (m.includes('for security purposes') || m.includes('rate limit')) return t('login.errorRateLimit');
+  if (m.includes('network request failed') || m.includes('fetch')) return t('login.errorNetwork');
+  return message;
 }
 
 const styles = StyleSheet.create({

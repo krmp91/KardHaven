@@ -13,7 +13,7 @@ import {
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useAuth } from '../../lib/AuthProvider';
-import { CARD_CONDITIONS, CardCondition } from '../../lib/catalog';
+import { CARD_CONDITIONS, CardCondition, CardFinish } from '../../lib/catalog';
 import { useLanguage } from '../../lib/i18n';
 import { supabase } from '../../lib/supabase';
 import { cardImageUrl } from '../../lib/tcgdex';
@@ -86,6 +86,8 @@ export default function Search() {
   const [adding, setAdding] = useState<SearchResult | null>(null);
   const [saving, setSaving] = useState(false);
   const [addError, setAddError] = useState(false);
+  // Quick add's variant; TCGdex isn't asked which ones exist, so the common three are offered.
+  const [quickFinish, setQuickFinish] = useState<CardFinish>('normal');
 
   // Owned counts are fetched for the cards on screen only (in small batches), so the
   // badge stays right no matter how large the collection is.
@@ -124,7 +126,7 @@ export default function Search() {
       user_id: session.user.id,
       card_id: adding.id,
       quantity: 1,
-      variant: 'normal',
+      variant: quickFinish,
       condition,
       language: adding.catalog_language.toUpperCase(),
     });
@@ -326,6 +328,7 @@ export default function Search() {
               hitSlop={8}
               onPress={() => {
                 setAddError(false);
+                setQuickFinish('normal');
                 setAdding(item);
               }}
             >
@@ -360,6 +363,21 @@ export default function Search() {
             <Text style={styles.resultMeta}>
               {adding?.set_name_en ?? adding?.set_name} · #{adding?.number}
             </Text>
+            <Text style={styles.sheetLabel}>{t('card.variantLabel')}</Text>
+            <View style={styles.conditionRow}>
+              {(['normal', 'holo', 'reverse_holo'] as CardFinish[]).map((f) => (
+                <Pressable
+                  key={f}
+                  style={[styles.finishChip, quickFinish === f && styles.finishChipActive]}
+                  disabled={saving}
+                  onPress={() => setQuickFinish(f)}
+                >
+                  <Text style={[styles.finishChipText, quickFinish === f && styles.finishChipTextActive]}>
+                    {t(`finish.${f}`)}
+                  </Text>
+                </Pressable>
+              ))}
+            </View>
             <Text style={styles.sheetLabel}>{t('search.quickAddCondition')}</Text>
             <View style={styles.conditionRow}>
               {CARD_CONDITIONS.map((c) => (
@@ -541,6 +559,24 @@ const styles = StyleSheet.create({
     flexWrap: 'wrap',
     gap: 8,
     marginTop: 8,
+  },
+  finishChip: {
+    borderWidth: 1,
+    borderColor: colors.border,
+    borderRadius: 20,
+    paddingHorizontal: 14,
+    paddingVertical: 8,
+  },
+  finishChipActive: {
+    backgroundColor: colors.success,
+    borderColor: colors.success,
+  },
+  finishChipText: {
+    color: colors.text,
+  },
+  finishChipTextActive: {
+    color: colors.onAccent,
+    fontWeight: '700',
   },
   conditionChip: {
     backgroundColor: colors.primary,

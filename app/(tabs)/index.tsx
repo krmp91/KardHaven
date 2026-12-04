@@ -190,8 +190,11 @@ export default function Collection() {
   const header = (
     <View style={styles.headerBlock}>
       {items.length > 0 && (
-        <View style={styles.summary}>
-          <Text style={styles.summaryLabel}>{t('collection.totalValue')}</Text>
+        <Pressable style={styles.summary} onPress={() => router.push('/stats')}>
+          <View style={styles.summaryTop}>
+            <Text style={styles.summaryLabel}>{t('collection.totalValue')}</Text>
+            <Text style={styles.summaryLink}>{t('stats.open')}</Text>
+          </View>
           <Text style={styles.summaryValue}>{formatDkk(summary.value)}</Text>
           <Text style={styles.summaryMeta}>
             {summary.copies} {t('collection.cardsCount')} · {summary.distinct} {t('collection.distinctCount')}
@@ -209,7 +212,7 @@ export default function Collection() {
               )}
             </View>
           )}
-        </View>
+        </Pressable>
       )}
 
       {items.length > 0 && (
@@ -371,6 +374,14 @@ const styles = StyleSheet.create({
     borderRadius: 12,
     padding: 14,
     gap: 2,
+  },
+  summaryTop: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+  },
+  summaryLink: {
+    color: colors.primary,
+    fontSize: 13,
   },
   summaryLabel: {
     color: colors.textMuted,
