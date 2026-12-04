@@ -13,6 +13,8 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useAuth } from '../../lib/AuthProvider';
 import { CARD_CONDITIONS, CARD_LANGUAGES, CardCondition, CardFinish, CardLanguage } from '../../lib/catalog';
 import { useLanguage } from '../../lib/i18n';
+import { CardPrice, formatDkk, unitValueDkk } from '../../lib/prices';
+import { englishNameFor, loadSpeciesNames } from '../../lib/speciesNames';
 import { supabase } from '../../lib/supabase';
 import { cardImageUrl, tcgdex } from '../../lib/tcgdex';
 import { colors } from '../../lib/theme';
@@ -26,6 +28,7 @@ type CardRow = {
   rarity: string | null;
   image_url: string | null;
   category: string | null;
+  dex_ids: number[] | null;
   sets: { name: string; name_en: string | null } | null;
 };
 
@@ -60,6 +63,9 @@ export default function CardDetail() {
   const [card, setCard] = useState<CardRow | null>(null);
   const [finishes, setFinishes] = useState<CardFinish[]>(['normal']);
   const [variantsLoading, setVariantsLoading] = useState(false);
+  // Cardmarket's price from the same TCGdex answer as the variants (EUR, shown in DKK).
+  const [livePrice, setLivePrice] = useState<CardPrice | undefined>(undefined);
+  const [englishName, setEnglishName] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
@@ -97,7 +103,7 @@ export default function CardDetail() {
 
       const { data, error: fetchError } = await supabase
         .from('cards')
-        .select('id, tcgdex_id, catalog_language, name, number, rarity, image_url, category, sets(name, name_en)')
+        .select('id, tcgdex_id, catalog_language, name, number, rarity, image_url, category, dex_ids, sets(name, name_en)')
         .eq('id', id)
         .single();
 
@@ -111,6 +117,9 @@ export default function CardDetail() {
       const fetched = data as unknown as CardRow;
       setCard(fetched);
       setCardLanguage(fetched.catalog_language.toUpperCase() as CardLanguage);
+      loadSpeciesNames([fetched.dex_ids?.[0]]).then((names) => {
+        if (!cancelled) setEnglishName(englishNameFor(fetched, names));
+      });
       // Show the card right away; the variants below arrive from TCGdex afterwards,
       // so a slow or unreachable TCGdex no longer holds the whole page.
       setLoading(false);
@@ -127,6 +136,21 @@ export default function CardDetail() {
           ),
         ]);
         const liveFinishes = availableFinishes((live as any)?.variants ?? null);
+        const cm = (live as any)?.pricing?.cardmarket;
+        const num = (v: unknown) => (typeof v === 'number' && v > 0 ? v : null);
+        if (cm && !cancelled) {
+          setLivePrice({
+            card_id: fetched.id,
+            currency: cm.unit ?? 'EUR',
+            trend: num(cm.trend),
+            avg30: num(cm.avg30),
+            low: num(cm.low),
+            trend_holo: num(cm['trend-holo']),
+            avg30_holo: num(cm['avg30-holo']),
+            source_updated_at: cm.updated ?? null,
+            fetched_at: new Date().toISOString(),
+          });
+        }
         if (!cancelled) {
           setFinishes(liveFinishes);
           // Keep what the user already picked if this card has it.
@@ -222,11 +246,21 @@ export default function CardDetail() {
         </View>
       ) : null}
 
-      <Text style={styles.name}>{card.name}</Text>
+      <Text style={styles.name}>{englishName ?? card.name}</Text>
+      {englishName && <Text style={styles.setName}>{card.name}</Text>}
       <Text style={styles.setName}>
         {card.sets?.name_en ?? card.sets?.name} · #{card.number}
       </Text>
       {card.rarity && <Text style={styles.rarity}>{card.rarity}</Text>}
+      {(() => {
+        const unit = unitValueDkk(livePrice, finish);
+        if (unit === null) return null;
+        return (
+          <Text style={styles.price}>
+            {t('collection.marketValue')}: {formatDkk(unit)}
+          </Text>
+        );
+      })()}
 
       <View style={styles.section}>
         <View style={styles.titleRow}>
@@ -354,6 +388,11 @@ const styles = StyleSheet.create({
   rarity: {
     color: colors.favorite,
     fontWeight: '600',
+  },
+  price: {
+    color: colors.primary,
+    fontWeight: '700',
+    fontSize: 16,
   },
   section: {
     width: '100%',

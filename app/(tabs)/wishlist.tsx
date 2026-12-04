@@ -1,8 +1,10 @@
 import { useFocusEffect, useRouter } from 'expo-router';
-import { useCallback, useState } from 'react';
+import { useCallback, useMemo, useRef, useState } from 'react';
 import { ActivityIndicator, FlatList, Image, Pressable, StyleSheet, Text, View } from 'react-native';
 import { useLanguage } from '../../lib/i18n';
 import { fetchAll } from '../../lib/fetchAll';
+import { CardPrice, formatDkk, loadPrices, refreshStalePrices, unitValueDkk } from '../../lib/prices';
+import { englishNameFor, loadSpeciesNames } from '../../lib/speciesNames';
 import { supabase } from '../../lib/supabase';
 import { cardImageUrl } from '../../lib/tcgdex';
 import { colors } from '../../lib/theme';
@@ -13,6 +15,8 @@ type WishlistItem = {
     id: string;
     name: string;
     number: string | null;
+    catalog_language: string;
+    dex_ids: number[] | null;
     image_url: string | null;
     sets: { name: string; name_en: string | null } | null;
   } | null;
@@ -24,25 +28,52 @@ export default function Wishlist() {
   const [items, setItems] = useState<WishlistItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [prices, setPrices] = useState<Record<string, CardPrice>>({});
+  const [speciesNames, setSpeciesNames] = useState<Record<number, string>>({});
+  const loadIdRef = useRef(0);
 
   const load = useCallback(async () => {
+    const loadId = ++loadIdRef.current;
     const { data, error: fetchError } = await fetchAll((from, to) =>
       supabase
         .from('wishlists')
-        .select('id, cards(id, name, number, image_url, sets(name, name_en))')
+        .select('id, cards(id, name, number, catalog_language, dex_ids, image_url, sets(name, name_en))')
         .order('created_at', { ascending: false })
         .order('id')
         .range(from, to)
     );
 
+    if (loadId !== loadIdRef.current) return;
     if (fetchError) {
       setError(t('wishlist.loadError'));
-    } else {
-      setError(null);
-      setItems((data as unknown as WishlistItem[]) ?? []);
+      setLoading(false);
+      return;
     }
+    const rows = (data as unknown as WishlistItem[]) ?? [];
+    setError(null);
+    setItems(rows);
     setLoading(false);
+
+    // Names and prices fill in after the list shows.
+    const cardIds = rows.flatMap((r) => (r.cards ? [r.cards.id] : []));
+    loadSpeciesNames(rows.map((r) => r.cards?.dex_ids?.[0])).then((names) => {
+      if (loadId === loadIdRef.current) setSpeciesNames(names);
+    });
+    const known = await loadPrices(cardIds);
+    if (loadId !== loadIdRef.current) return;
+    setPrices(known);
+    if (await refreshStalePrices(cardIds, known)) {
+      const updated = await loadPrices(cardIds);
+      if (loadId === loadIdRef.current) setPrices(updated);
+    }
   }, [t]);
+
+  // What the whole wishlist would cost at today's prices.
+  const total = useMemo(
+    () =>
+      items.reduce((sum, item) => sum + (item.cards ? (unitValueDkk(prices[item.cards.id], 'normal') ?? 0) : 0), 0),
+    [items, prices]
+  );
 
   useFocusEffect(
     useCallback(() => {
@@ -75,7 +106,17 @@ export default function Wishlist() {
         data={items}
         keyExtractor={(item) => item.id}
         contentContainerStyle={styles.list}
-        renderItem={({ item }) => (
+        ListHeaderComponent={
+          total > 0 ? (
+            <Text style={styles.total}>
+              {t('wishlist.total')}: {formatDkk(total)}
+            </Text>
+          ) : undefined
+        }
+        renderItem={({ item }) => {
+          const enName = englishNameFor(item.cards, speciesNames);
+          const unit = item.cards ? unitValueDkk(prices[item.cards.id], 'normal') : null;
+          return (
           <Pressable
             style={styles.row}
             onPress={() => item.cards && router.push(`/card/${item.cards.id}`)}
@@ -86,16 +127,19 @@ export default function Wishlist() {
               <View style={styles.thumb} />
             )}
             <View style={styles.info}>
-              <Text style={styles.name}>{item.cards?.name}</Text>
+              <Text style={styles.name}>{enName ?? item.cards?.name}</Text>
+              {enName && <Text style={styles.subName}>{item.cards?.name}</Text>}
               <Text style={styles.meta}>
                 {item.cards?.sets?.name_en ?? item.cards?.sets?.name} · #{item.cards?.number}
               </Text>
             </View>
+            {unit !== null && <Text style={styles.price}>{formatDkk(unit)}</Text>}
             <Pressable style={styles.removeButton} hitSlop={8} onPress={() => remove(item.id)}>
               <Text style={styles.removeButtonText}>×</Text>
             </Pressable>
           </Pressable>
-        )}
+          );
+        }}
         ListEmptyComponent={<Text style={styles.hint}>{t('wishlist.empty')}</Text>}
       />
     </View>
@@ -103,6 +147,20 @@ export default function Wishlist() {
 }
 
 const styles = StyleSheet.create({
+  total: {
+    color: colors.textMuted,
+    marginBottom: 2,
+  },
+  subName: {
+    color: colors.textMuted,
+    fontSize: 12,
+    fontStyle: 'italic',
+  },
+  price: {
+    color: colors.text,
+    fontWeight: '700',
+    fontSize: 13,
+  },
   container: {
     flex: 1,
     backgroundColor: colors.background,

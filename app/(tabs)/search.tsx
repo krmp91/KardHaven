@@ -278,7 +278,7 @@ export default function Search() {
             onPress={() => handleFilterChange(f)}
           >
             <Text style={[styles.filterChipText, langFilter === f && styles.filterChipTextActive]}>
-              {f === 'all' ? 'All' : f.toUpperCase()}
+              {f === 'all' ? t('search.all') : f.toUpperCase()}
             </Text>
           </Pressable>
         ))}
