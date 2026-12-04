@@ -15,9 +15,10 @@
 // A card is matched on set + card number, and the name must agree too (for Japanese
 // cards the English species name is compared, since TCGplayer lists them in English).
 // Japanese Trainer/Energy cards have no English name to compare, so those match on
-// set + number alone.
+// set + number alone. Every image found is checked to load before it's used.
 
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { imageWorks } from './image-check.mjs';
 
 const [inFile, outDir] = process.argv.slice(2);
 if (!inFile || !outDir) {
@@ -94,7 +95,9 @@ for (const [key, cards] of bySet) {
   const byNumber = new Map(ptcgCards.map((c) => [normNumber(c.number), c]));
   for (const card of cards) {
     const hit = byNumber.get(normNumber(card.number));
-    if (hit?.images?.small && namesAgree(hit.name, card.name)) {
+    // pokemontcg.io lists some images it doesn't actually have (McDonald's 2014-2018),
+    // so each one is checked; a card whose image doesn't load moves on to TCGplayer.
+    if (hit?.images?.small && namesAgree(hit.name, card.name) && (await imageWorks(hit.images.small))) {
       found.set(card.id, hit.images.small);
       count('pokemontcg', 'en');
     }
@@ -120,7 +123,10 @@ for (const lang of ['en', 'ja']) {
     const group =
       lang === 'ja'
         ? byAbbreviation.get(norm(setId))
-        : (byName.get(norm(setName)) ?? byAbbreviation.get(norm(setId)));
+        : (byName.get(norm(setName)) ??
+          // TCGdex "McDonald's Collection 2014" is TCGplayer's "McDonald's Promos 2014"
+          byName.get(norm(setName.replace(/McDonald's Collection/i, "McDonald's Promos"))) ??
+          byAbbreviation.get(norm(setId)));
     if (!group) {
       unmatchedSets.push(`${lang} ${setId} (${cards.length}) ${setName}`);
       continue;
@@ -138,9 +144,17 @@ for (const lang of ['en', 'ja']) {
     for (const card of cards) {
       const candidates = byNumber.get(normNumber(card.number)) ?? [];
       const expectedName = lang === 'en' ? card.name : card.species_en;
-      const hit = expectedName
-        ? candidates.find((p) => namesAgree(p.cleanName ?? p.name, expectedName))
-        : candidates[0];
+      const named = expectedName
+        ? candidates.filter((p) => namesAgree(p.cleanName ?? p.name, expectedName))
+        : candidates.slice(0, 1);
+      // Take the first candidate whose image actually loads.
+      let hit = null;
+      for (const p of named) {
+        if (await imageWorks(p.imageUrl)) {
+          hit = p;
+          break;
+        }
+      }
       if (hit) {
         found.set(card.id, hit.imageUrl);
         count('tcgplayer', lang);
