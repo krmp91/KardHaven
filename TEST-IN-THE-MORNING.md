@@ -83,6 +83,16 @@ Needs the database change applied first (I'll do it when you say yes).
 - [ ] Search tab: tap **All sets ▾** → pick a set → search `pikachu` → only cards from that set. ✕ removes the set filter.
 - [ ] Picking EN or JA narrows the set picker to that language's sets.
 
+## Step 9 – Forgot password (new)
+
+Needs the email template change in Supabase first (see the chat).
+
+- [ ] Sign out → **Glemt adgangskode?** → enter your email → **Send kode**.
+- [ ] The email has a 6-digit code (check spam).
+- [ ] Enter the code and a new password twice → **Gem ny adgangskode** → you're in the app.
+- [ ] Sign out and sign in with the new password.
+- [ ] A wrong code says it's wrong or expired; two different passwords say they don't match.
+
 ## Good to know
 
 - Prices are Cardmarket's trend price for an **ungraded card in good condition**, in EUR
@@ -93,8 +103,5 @@ Needs the database change applied first (I'll do it when you say yes).
 
 ## Not done (needs a decision)
 
-- **Forgot password**: needs a change to Supabase's email template (a code in the email
-  instead of a link, because the link can't open the app in Expo Go). It's a setting in
-  the Supabase dashboard, so I didn't touch it.
 - **CSV export** and **price development over time**: the price history is now being
   saved every day, so a graph can be built later.

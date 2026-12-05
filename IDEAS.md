@@ -31,6 +31,7 @@ for the card's name and set on the site.
 
 ## Other open items
 
-- Forgot password: needs an email template change in Supabase (a code instead of a link).
+- Own email sending (e.g. Resend) in Supabase: the built-in email only reaches the
+  project's team and about 2 emails an hour, so friends can't get sign-up or reset emails.
 - CSV export of the collection.
 - A price graph over time, from `price_history`.
