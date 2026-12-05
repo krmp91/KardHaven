@@ -9,6 +9,7 @@ import {
   Text,
   View,
 } from 'react-native';
+import { LivePricing, PriceDetails } from '../../components/PriceDetails';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useAuth } from '../../lib/AuthProvider';
 import { CARD_CONDITIONS, CARD_LANGUAGES, CardCondition, CardFinish, CardLanguage } from '../../lib/catalog';
@@ -65,6 +66,9 @@ export default function CardDetail() {
   const [variantsLoading, setVariantsLoading] = useState(false);
   // Cardmarket's price from the same TCGdex answer as the variants (EUR, shown in DKK).
   const [livePrice, setLivePrice] = useState<CardPrice | undefined>(undefined);
+  // All of TCGdex's prices for the card, shown when the market value is tapped.
+  const [livePricing, setLivePricing] = useState<LivePricing | null>(null);
+  const [showPrices, setShowPrices] = useState(false);
   const [englishName, setEnglishName] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -138,6 +142,7 @@ export default function CardDetail() {
         const liveFinishes = availableFinishes((live as any)?.variants ?? null);
         const cm = (live as any)?.pricing?.cardmarket;
         const num = (v: unknown) => (typeof v === 'number' && v > 0 ? v : null);
+        if (!cancelled) setLivePricing((live as any)?.pricing ?? null);
         if (cm && !cancelled) {
           setLivePrice({
             card_id: fetched.id,
@@ -157,7 +162,7 @@ export default function CardDetail() {
           setFinish((current) => (liveFinishes.includes(current) ? current : liveFinishes[0]));
         }
       } catch (err) {
-        console.error('Failed to fetch live variants:', fetched.tcgdex_id, err);
+        console.warn('Failed to fetch live variants:', fetched.tcgdex_id, err);
         // Not fatal — fall back to a single generic finish option.
       } finally {
         tcgdex.setLang('en');
@@ -236,7 +241,7 @@ export default function CardDetail() {
           style={styles.image}
           resizeMode="contain"
           onError={(e) => {
-            console.error('Failed to load card image:', card.image_url, e.nativeEvent.error);
+            console.warn('Failed to load card image:', card.image_url, e.nativeEvent.error);
             setImageFailed(true);
           }}
         />
@@ -254,11 +259,24 @@ export default function CardDetail() {
       {card.rarity && <Text style={styles.rarity}>{card.rarity}</Text>}
       {(() => {
         const unit = unitValueDkk(livePrice, finish);
-        if (unit === null) return null;
+        if (unit === null && !livePricing) return null;
         return (
-          <Text style={styles.price}>
-            {t('collection.marketValue')}: {formatDkk(unit)}
-          </Text>
+          <>
+            <Pressable onPress={() => setShowPrices((v) => !v)} hitSlop={8}>
+              <Text style={styles.price}>
+                {unit === null ? t('collection.noPrice') : `${t('collection.marketValue')}: ${formatDkk(unit)}`}{' '}
+                <Text style={styles.priceToggle}>{showPrices ? '▴' : '▾'}</Text>
+              </Text>
+              {unit !== null && (
+                <Text style={styles.priceBasis}>
+                  {t(finish === 'holo' || finish === 'reverse_holo' ? 'price.basisHolo' : 'price.basisNormal')}
+                </Text>
+              )}
+            </Pressable>
+            {showPrices && livePricing && (
+              <PriceDetails pricing={livePricing} searchName={englishName ?? card.name} />
+            )}
+          </>
         );
       })()}
 
@@ -388,6 +406,15 @@ const styles = StyleSheet.create({
   rarity: {
     color: colors.favorite,
     fontWeight: '600',
+  },
+  priceToggle: {
+    color: colors.textMuted,
+    fontSize: 14,
+  },
+  priceBasis: {
+    color: colors.textMuted,
+    fontSize: 11,
+    textAlign: 'center',
   },
   price: {
     color: colors.primary,

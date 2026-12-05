@@ -231,7 +231,8 @@ export default function Search() {
   const applyFilters = (next: Filters) => {
     setLangFilter(next.lang);
     setSetFilter(next.set);
-    if (activeSearchRef.current && searched) {
+    // Also while a search is still loading, so its results match the chips.
+    if (activeSearchRef.current) {
       startSearch(activeSearchRef.current.text, next);
     }
   };
