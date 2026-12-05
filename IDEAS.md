@@ -14,6 +14,11 @@ prices from other places, so you can compare and get a fairer value:
 
 Things to decide: which price counts as "the" value (one source, an average, or let the
 user pick), how to convert currencies, and keep showing where each price comes from.
+Each price should also have a link to the card on that site (e.g. its Cardmarket page),
+so you can open it and check the price and listings yourself. TCGdex may return
+Cardmarket/TCGplayer product ids we can build the links from; otherwise link to a search
+for the card's name and set on the site.
+
 `price_history` already has a `source` column; `card_prices` would need one (today it only holds Cardmarket).
 
 ## Other open items
