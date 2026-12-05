@@ -12,9 +12,11 @@ import {
   View,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { SetList } from '../../components/SetList';
 import { useAuth } from '../../lib/AuthProvider';
 import { CARD_CONDITIONS, CardCondition, CardFinish } from '../../lib/catalog';
 import { useLanguage } from '../../lib/i18n';
+import { CardSet, setLabel } from '../../lib/sets';
 import { supabase } from '../../lib/supabase';
 import { cardImageUrl } from '../../lib/tcgdex';
 import { colors } from '../../lib/theme';
@@ -34,6 +36,8 @@ type SearchResult = {
 };
 
 type LangFilter = 'all' | 'en' | 'ja';
+// Everything that narrows a search besides the text.
+type Filters = { lang: LangFilter; set: CardSet | null };
 
 const PAGE_SIZE = 50;
 // Search as you type: how long typing must pause, and how many letters are needed.
@@ -66,6 +70,8 @@ export default function Search() {
   const insets = useSafeAreaInsets();
   const [query, setQuery] = useState('');
   const [langFilter, setLangFilter] = useState<LangFilter>('all');
+  const [setFilter, setSetFilter] = useState<CardSet | null>(null);
+  const [pickingSet, setPickingSet] = useState(false);
   const [results, setResults] = useState<SearchResult[]>([]);
   const [page, setPage] = useState(0);
   const [hasMore, setHasMore] = useState(false);
@@ -76,7 +82,7 @@ export default function Search() {
   const loadingMoreRef = useRef(false);
   // The text and filter the shown results belong to. Paging uses these, not the
   // live text box, so editing the box without searching doesn't mix in other results.
-  const activeSearchRef = useRef<{ text: string; filter: LangFilter } | null>(null);
+  const activeSearchRef = useRef<{ text: string; filter: Filters } | null>(null);
   // Bumped on every new search, so a slow response for an older search is dropped.
   const searchIdRef = useRef(0);
   // card id -> how many copies the user owns, shown as a badge on each result.
@@ -140,18 +146,19 @@ export default function Search() {
     setAdding(null);
   };
 
-  const runSearch = async (trimmed: string, filter: LangFilter, pageOffset: number) => {
+  const runSearch = async (trimmed: string, filter: Filters, pageOffset: number) => {
     const { data, error: searchError } = await supabase.rpc('search_cards', {
       search_query: trimmed,
-      languages: filter === 'all' ? null : [filter],
+      languages: filter.lang === 'all' ? null : [filter.lang],
       page_limit: PAGE_SIZE,
       page_offset: pageOffset,
+      ...(filter.set ? { set_filter: filter.set.id } : {}),
     });
     if (searchError) throw searchError;
     return (data as SearchResult[]) ?? [];
   };
 
-  const startSearch = async (text: string, filter: LangFilter) => {
+  const startSearch = async (text: string, filter: Filters) => {
     const searchId = ++searchIdRef.current;
     activeSearchRef.current = { text, filter };
     setLoading(true);
@@ -181,14 +188,18 @@ export default function Search() {
     }
   };
 
-  const isActiveSearch = (text: string, filter: LangFilter) =>
-    activeSearchRef.current?.text === text && activeSearchRef.current?.filter === filter;
+  const isActiveSearch = (text: string, filter: Filters) =>
+    activeSearchRef.current?.text === text &&
+    activeSearchRef.current?.filter.lang === filter.lang &&
+    activeSearchRef.current?.filter.set?.id === filter.set?.id;
+
+  const filters: Filters = { lang: langFilter, set: setFilter };
 
   // Enter on the keyboard searches right away, without waiting for the pause.
   const handleSearch = () => {
     const trimmed = query.trim();
-    if (!trimmed || isActiveSearch(trimmed, langFilter)) return;
-    startSearch(trimmed, langFilter);
+    if (!trimmed || isActiveSearch(trimmed, filters)) return;
+    startSearch(trimmed, filters);
   };
 
   // Search as you type: wait until typing pauses, and only from MIN_SEARCH_CHARS
@@ -209,19 +220,26 @@ export default function Search() {
     }
     if (trimmed.length < MIN_SEARCH_CHARS) return;
     const timer = setTimeout(() => {
-      if (!isActiveSearch(trimmed, langFilter)) startSearch(trimmed, langFilter);
+      if (!isActiveSearch(trimmed, filters)) startSearch(trimmed, filters);
     }, SEARCH_PAUSE_MS);
     return () => clearTimeout(timer);
     // Only typing starts a search here; the filter chips re-run it themselves.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [query]);
 
-  const handleFilterChange = (filter: LangFilter) => {
-    setLangFilter(filter);
-    // Re-run the search the results came from, with the new filter.
+  // Re-run the search the results came from, with the new filters.
+  const applyFilters = (next: Filters) => {
+    setLangFilter(next.lang);
+    setSetFilter(next.set);
     if (activeSearchRef.current && searched) {
-      startSearch(activeSearchRef.current.text, filter);
+      startSearch(activeSearchRef.current.text, next);
     }
+  };
+
+  const handleFilterChange = (lang: LangFilter) => {
+    // A set only exists in one language, so switching language away from it clears it.
+    const set = setFilter && lang !== 'all' && setFilter.catalog_language !== lang ? null : setFilter;
+    applyFilters({ lang, set });
   };
 
   const loadMore = async () => {
@@ -284,6 +302,22 @@ export default function Search() {
             </Text>
           </Pressable>
         ))}
+        <Pressable
+          style={[styles.filterChip, styles.setChip, setFilter && styles.filterChipActive]}
+          onPress={() => setPickingSet(true)}
+        >
+          <Text
+            style={[styles.filterChipText, setFilter && styles.filterChipTextActive]}
+            numberOfLines={1}
+          >
+            {setFilter ? setLabel(setFilter) : t('search.anySet')} ▾
+          </Text>
+        </Pressable>
+        {setFilter && (
+          <Pressable style={styles.filterChip} hitSlop={6} onPress={() => applyFilters({ lang: langFilter, set: null })}>
+            <Text style={styles.filterChipText}>✕</Text>
+          </Pressable>
+        )}
       </View>
 
       {loading && <ActivityIndicator color={colors.primary} style={styles.loading} />}
@@ -339,10 +373,44 @@ export default function Search() {
         ListFooterComponent={loadingMore ? <ActivityIndicator color={colors.primary} /> : undefined}
         ListEmptyComponent={
           !loading ? (
-            <Text style={styles.hint}>{searched ? t('search.noResults') : t('search.prompt')}</Text>
+            <View>
+              <Text style={styles.hint}>
+                {searched ? t('search.noResults') : setFilter ? t('search.promptInSet') : t('search.prompt')}
+              </Text>
+              {!searched && (
+                <Pressable
+                  style={styles.browseButton}
+                  onPress={() => (setFilter ? router.push(`/set/${setFilter.id}`) : router.push('/sets'))}
+                >
+                  <Text style={styles.browseButtonText}>
+                    {setFilter ? `${t('search.showWholeSet')} ${setLabel(setFilter)}` : t('search.browseSets')}
+                  </Text>
+                </Pressable>
+              )}
+            </View>
           ) : undefined
         }
       />
+
+      <Modal visible={pickingSet} animationType="slide" onRequestClose={() => setPickingSet(false)}>
+        <View style={[styles.pickerScreen, { paddingTop: 12 + insets.top, paddingBottom: insets.bottom }]}>
+          <SetList
+            language={langFilter === 'all' ? null : langFilter}
+            onSelect={(set) => {
+              setPickingSet(false);
+              applyFilters({ lang: langFilter, set });
+            }}
+            header={
+              <View style={styles.pickerHeader}>
+                <Text style={styles.sheetTitle}>{t('search.pickSet')}</Text>
+                <Pressable hitSlop={10} onPress={() => setPickingSet(false)}>
+                  <Text style={styles.pickerClose}>{t('search.close')}</Text>
+                </Pressable>
+              </View>
+            }
+          />
+        </View>
+      </Modal>
 
       <Modal
         visible={adding !== null}
@@ -448,6 +516,37 @@ const styles = StyleSheet.create({
   },
   filterChipTextActive: {
     color: colors.onAccent,
+    fontWeight: '700',
+  },
+  setChip: {
+    flexShrink: 1,
+  },
+  browseButton: {
+    alignSelf: 'center',
+    marginTop: 16,
+    borderWidth: 1,
+    borderColor: colors.primary,
+    borderRadius: 8,
+    paddingHorizontal: 16,
+    paddingVertical: 10,
+  },
+  browseButtonText: {
+    color: colors.primary,
+    fontWeight: '700',
+  },
+  pickerScreen: {
+    flex: 1,
+    backgroundColor: colors.background,
+    paddingHorizontal: 16,
+  },
+  pickerHeader: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginBottom: 12,
+  },
+  pickerClose: {
+    color: colors.primary,
     fontWeight: '700',
   },
   loading: {

@@ -70,6 +70,19 @@ Restart the app first (close Expo Go and scan again), because a new part was add
 - [ ] Back in the Collection list, the card shows your photo instead of the official image.
 - [ ] Deleting the card from your collection also deletes its photos.
 
+## Step 8 – Sets and better search (new)
+
+Needs the database change applied first (I'll do it when you say yes).
+
+- [ ] `mew 20` shows only Mew cards (numbers 205, 208…), no Mewtwo.
+- [ ] `mew` shows only Mew. Typing `mewt` still finds Mewtwo.
+- [ ] Search tab with an empty box: **Browse sets** → list of sets, newest first, with logos. No Pocket sets.
+- [ ] Type in the set search box, e.g. `151` or `base` → the list narrows.
+- [ ] Tap a set → all its cards in number order (1, 2, 3… 10, 11…). Cards you own are bright with ×N, the rest dimmed.
+- [ ] "You have X / Y" at the top; **Missing** shows only the ones you don't have.
+- [ ] Search tab: tap **All sets ▾** → pick a set → search `pikachu` → only cards from that set. ✕ removes the set filter.
+- [ ] Picking EN or JA narrows the set picker to that language's sets.
+
 ## Good to know
 
 - Prices are Cardmarket's trend price for an **ungraded card in good condition**, in EUR
