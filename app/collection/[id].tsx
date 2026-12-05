@@ -12,6 +12,7 @@ import {
   View,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { deletePhotos, photoLinks, pickPhoto, PhotoSource, uploadPhoto } from '../../lib/cardPhotos';
 import { CARD_CONDITIONS, CARD_LANGUAGES, CardCondition, CardFinish, CardLanguage } from '../../lib/catalog';
 import { useLanguage } from '../../lib/i18n';
 import { CardPrice, formatDkk, loadPrices, refreshStalePrices, unitValueDkk } from '../../lib/prices';
@@ -37,6 +38,7 @@ type CollectionItemDetail = {
   grade: string | null;
   storage_location_id: string | null;
   notes: string | null;
+  image_urls: string[] | null;
   purchase_price_per_unit: number | null;
   purchase_currency: string;
   purchase_date: string | null;
@@ -94,6 +96,12 @@ export default function EditCollectionItem() {
   const [notes, setNotes] = useState('');
   const [marketPrice, setMarketPrice] = useState<CardPrice | undefined>(undefined);
   const [englishName, setEnglishName] = useState<string | null>(null);
+  // Your own photos: storage paths, their signed links, and which one is shown big
+  // at the top (null = the official card image).
+  const [photos, setPhotos] = useState<string[]>([]);
+  const [links, setLinks] = useState<Record<string, string>>({});
+  const [shownPhoto, setShownPhoto] = useState<string | null>(null);
+  const [photoBusy, setPhotoBusy] = useState(false);
   const [saving, setSaving] = useState(false);
   const [deleting, setDeleting] = useState(false);
 
@@ -106,7 +114,7 @@ export default function EditCollectionItem() {
       const { data, error: fetchError } = await supabase
         .from('collection_items')
         .select(
-          'id, card_id, quantity, variant, condition, language, is_graded, grading_company, grade, storage_location_id, notes, purchase_price_per_unit, purchase_currency, purchase_date, cards(name, number, catalog_language, dex_ids, image_url, sets(name, name_en))'
+          'id, card_id, quantity, variant, condition, language, is_graded, grading_company, grade, storage_location_id, notes, image_urls, purchase_price_per_unit, purchase_currency, purchase_date, cards(name, number, catalog_language, dex_ids, image_url, sets(name, name_en))'
         )
         .eq('id', id)
         .single();
@@ -132,6 +140,9 @@ export default function EditCollectionItem() {
         setGrade(fetched.grade ?? '');
         setLocationId(fetched.storage_location_id);
         setNotes(fetched.notes ?? '');
+        const paths = fetched.image_urls ?? [];
+        setPhotos(paths);
+        setShownPhoto(paths[0] ?? null);
       }
       setLoading(false);
       if (fetchError || !data) return;
@@ -145,6 +156,9 @@ export default function EditCollectionItem() {
         .then(({ data: rows }) => {
           if (!cancelled) setLocations((rows as StorageLocation[]) ?? []);
         });
+      photoLinks(fetched.image_urls ?? []).then((l) => {
+        if (!cancelled) setLinks(l);
+      });
       loadSpeciesNames([fetched.cards?.dex_ids?.[0]]).then((names) => {
         if (!cancelled) setEnglishName(englishNameFor(fetched.cards, names));
       });
@@ -253,6 +267,63 @@ export default function EditCollectionItem() {
     setNewLocation(null);
   };
 
+  const addPhoto = async (source: PhotoSource) => {
+    const picked = await pickPhoto(source);
+    if (picked === 'denied') {
+      Alert.alert(t('collection.cameraDenied'));
+      return;
+    }
+    if (!picked) return;
+    setPhotoBusy(true);
+    let path: string | null = null;
+    try {
+      path = await uploadPhoto(id, picked);
+      const next = [...photos, path];
+      const { error: updateError } = await supabase
+        .from('collection_items')
+        .update({ image_urls: next })
+        .eq('id', id);
+      if (updateError) throw updateError;
+      const newLinks = await photoLinks([path]);
+      setLinks((prev) => ({ ...prev, ...newLinks }));
+      setPhotos(next);
+      setShownPhoto(path);
+    } catch (e) {
+      console.error('photo upload error:', e);
+      if (path) deletePhotos([path]);
+      Alert.alert(t('collection.photoError'));
+    } finally {
+      setPhotoBusy(false);
+    }
+  };
+
+  const removePhoto = (path: string) => {
+    Alert.alert(t('collection.photoDeleteTitle'), undefined, [
+      { text: t('collection.deleteConfirmCancel'), style: 'cancel' },
+      {
+        text: t('collection.photoDeleteConfirm'),
+        style: 'destructive',
+        onPress: async () => {
+          setPhotoBusy(true);
+          const next = photos.filter((p) => p !== path);
+          const { error: updateError } = await supabase
+            .from('collection_items')
+            .update({ image_urls: next.length > 0 ? next : null })
+            .eq('id', id);
+          setPhotoBusy(false);
+          if (updateError) {
+            console.error('photo remove error:', updateError);
+            Alert.alert(t('collection.photoError'));
+            return;
+          }
+          deletePhotos([path]);
+          setPhotos(next);
+          if (shownPhoto === path) setShownPhoto(next[0] ?? null);
+        },
+      },
+    ]);
+  };
+
   const handleDelete = () => {
     Alert.alert(t('collection.deleteConfirmTitle'), t('collection.deleteConfirmMessage'), [
       { text: t('collection.deleteConfirmCancel'), style: 'cancel' },
@@ -272,6 +343,7 @@ export default function EditCollectionItem() {
             Alert.alert(t('collection.deleteError'));
             return;
           }
+          deletePhotos(photos);
           router.back();
         },
       },
@@ -284,13 +356,48 @@ export default function EditCollectionItem() {
       contentContainerStyle={[styles.content, { paddingBottom: 20 + insets.bottom }]}
       keyboardShouldPersistTaps="handled"
     >
-      {item.cards?.image_url ? (
+      {shownPhoto && links[shownPhoto] ? (
+        <Image source={{ uri: links[shownPhoto] }} style={styles.image} resizeMode="contain" />
+      ) : item.cards?.image_url ? (
         <Image
           source={{ uri: cardImageUrl(item.cards.image_url, 'high') }}
           style={styles.image}
           resizeMode="contain"
         />
       ) : null}
+
+      <View style={styles.photoRow}>
+        {photos.length > 0 && item.cards?.image_url ? (
+          <Pressable onPress={() => setShownPhoto(null)}>
+            <Image
+              source={{ uri: cardImageUrl(item.cards.image_url, 'low') }}
+              style={[styles.thumb, shownPhoto === null && styles.thumbActive]}
+            />
+          </Pressable>
+        ) : null}
+        {photos.map((p) => (
+          <Pressable key={p} onPress={() => setShownPhoto(p)} onLongPress={() => removePhoto(p)}>
+            {links[p] ? (
+              <Image source={{ uri: links[p] }} style={[styles.thumb, shownPhoto === p && styles.thumbActive]} />
+            ) : (
+              <View style={[styles.thumb, shownPhoto === p && styles.thumbActive]} />
+            )}
+          </Pressable>
+        ))}
+        {photoBusy ? (
+          <ActivityIndicator color={colors.primary} />
+        ) : (
+          <>
+            <Pressable style={styles.chip} onPress={() => addPhoto('camera')}>
+              <Text style={styles.chipText}>{t('collection.takePhoto')}</Text>
+            </Pressable>
+            <Pressable style={styles.chip} onPress={() => addPhoto('library')}>
+              <Text style={styles.chipText}>{t('collection.choosePhoto')}</Text>
+            </Pressable>
+          </>
+        )}
+      </View>
+      {photos.length > 0 && <Text style={styles.hint}>{t('collection.photoHint')}</Text>}
 
       <Text style={styles.name}>{englishName ?? item.cards?.name ?? t('collection.unknownCard')}</Text>
       {englishName && <Text style={styles.setName}>{item.cards?.name}</Text>}
@@ -610,6 +717,28 @@ const styles = StyleSheet.create({
   loss: {
     color: colors.warning,
     fontWeight: '700',
+  },
+  photoRow: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 8,
+  },
+  thumb: {
+    width: 44,
+    height: 62,
+    borderRadius: 4,
+    backgroundColor: colors.surface,
+    borderWidth: 2,
+    borderColor: 'transparent',
+  },
+  thumbActive: {
+    borderColor: colors.primary,
+  },
+  hint: {
+    color: colors.textMuted,
+    fontSize: 11,
   },
   notesInput: {
     minHeight: 80,

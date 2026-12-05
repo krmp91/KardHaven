@@ -59,6 +59,17 @@ Until then, the app works as before: values just don't show.
 
 - [ ] Wrong password → "Wrong email or password." in Danish.
 
+## Step 7 – Your own photos (new)
+
+Restart the app first (close Expo Go and scan again), because a new part was added.
+
+- [ ] Open a card in your collection → **📷 Take photo** → allow the camera → take a picture → crop → it shows big at the top.
+- [ ] **Choose photo** picks one from your phone instead.
+- [ ] Small pictures under the big one: tap to switch between your photo and the official image.
+- [ ] Press and hold your photo → **Delete** → it's gone.
+- [ ] Back in the Collection list, the card shows your photo instead of the official image.
+- [ ] Deleting the card from your collection also deletes its photos.
+
 ## Good to know
 
 - Prices are Cardmarket's trend price for an **ungraded card in good condition**, in EUR
@@ -72,7 +83,5 @@ Until then, the app works as before: values just don't show.
 - **Forgot password**: needs a change to Supabase's email template (a code in the email
   instead of a link, because the link can't open the app in Expo Go). It's a setting in
   the Supabase dashboard, so I didn't touch it.
-- **Your own photos of cards**: needs a new package (image picker) and upload to
-  storage. A good next step.
 - **CSV export** and **price development over time**: the price history is now being
   saved every day, so a graph can be built later.

@@ -11,6 +11,7 @@ import {
   TextInput,
   View,
 } from 'react-native';
+import { photoLinks } from '../../lib/cardPhotos';
 import { type CardCondition, type CardFinish, type CardLanguage } from '../../lib/catalog';
 import { useLanguage } from '../../lib/i18n';
 import { fetchAll } from '../../lib/fetchAll';
@@ -33,6 +34,7 @@ type CollectionItem = {
   purchase_price_per_unit: number | null;
   purchase_currency: string;
   created_at: string;
+  image_urls: string[] | null;
   cards: {
     name: string;
     number: string | null;
@@ -52,6 +54,8 @@ export default function Collection() {
   const [items, setItems] = useState<CollectionItem[]>([]);
   const [prices, setPrices] = useState<Record<string, CardPrice>>({});
   const [speciesNames, setSpeciesNames] = useState<Record<number, string>>({});
+  // Signed links for your own photos; a row shows its first photo instead of the official image.
+  const [photoUrls, setPhotoUrls] = useState<Record<string, string>>({});
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -66,7 +70,7 @@ export default function Collection() {
       supabase
         .from('collection_items')
         .select(
-          'id, card_id, quantity, variant, condition, language, is_graded, grading_company, grade, purchase_price_per_unit, purchase_currency, created_at, cards(name, number, catalog_language, dex_ids, image_url, sets(name, name_en))'
+          'id, card_id, quantity, variant, condition, language, is_graded, grading_company, grade, purchase_price_per_unit, purchase_currency, created_at, image_urls, cards(name, number, catalog_language, dex_ids, image_url, sets(name, name_en))'
         )
         .order('created_at', { ascending: false })
         .order('id')
@@ -88,6 +92,9 @@ export default function Collection() {
 
     // Names and prices are extras: the list shows first, these fill in afterwards.
     const cardIds = rows.map((r) => r.card_id);
+    photoLinks(rows.flatMap((r) => (r.image_urls?.[0] ? [r.image_urls[0]] : []))).then((links) => {
+      if (loadId === loadIdRef.current) setPhotoUrls(links);
+    });
     loadSpeciesNames(rows.map((r) => r.cards?.dex_ids?.[0])).then((names) => {
       if (loadId === loadIdRef.current) setSpeciesNames(names);
     });
@@ -273,9 +280,12 @@ export default function Collection() {
           const unit = unitValueDkk(prices[item.card_id], item.variant);
           const enName = englishNameFor(item.cards, speciesNames);
           const totalCopies = copiesPerCard[item.card_id] ?? item.quantity;
+          const ownPhoto = item.image_urls?.[0] ? photoUrls[item.image_urls[0]] : undefined;
           return (
             <Pressable style={styles.row} onPress={() => router.push(`/collection/${item.id}`)}>
-              {item.cards?.image_url ? (
+              {ownPhoto ? (
+                <Image source={{ uri: ownPhoto }} style={styles.thumb} />
+              ) : item.cards?.image_url ? (
                 <Image
                   source={{ uri: cardImageUrl(item.cards.image_url, 'low') }}
                   style={styles.thumb}

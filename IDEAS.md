@@ -24,6 +24,5 @@ for the card's name and set on the site.
 ## Other open items
 
 - Forgot password: needs an email template change in Supabase (a code instead of a link).
-- Your own photos of cards: an image picker package and upload to storage.
 - CSV export of the collection.
 - A price graph over time, from `price_history`.
