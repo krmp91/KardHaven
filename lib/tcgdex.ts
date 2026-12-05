@@ -44,6 +44,10 @@ export function cardImageUrl(
   if (!image) return undefined;
   // Cards TCGdex has no image for get one from pokemontcg.io or TCGplayer instead (see
   // scripts/match-images.mjs). Those are stored as complete URLs to the small image.
+  // pokemontcg.io now also hands out Scrydex links, which end in /small or /large.
+  if (/^https:\/\/images\.scrydex\.com\/.*\/(small|large)$/.test(image)) {
+    return image.replace(/\/(small|large)$/, quality === 'low' ? '/small' : '/large');
+  }
   if (/\.(png|jpg)$/.test(image)) {
     if (quality === 'low') return image;
     return image.replace(/_200w\.jpg$/, '_in_1000x1000.jpg').replace(/\.png$/, '_hires.png');
