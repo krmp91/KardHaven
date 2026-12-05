@@ -21,6 +21,14 @@ for the card's name and set on the site.
 
 `price_history` already has a `source` column; `card_prices` would need one (today it only holds Cardmarket).
 
+## Price quality
+
+- A Near Mint price: Cardmarket's numbers from TCGdex cover all conditions together.
+  A price per condition needs another source (Cardmarket's own API, PriceCharting).
+- TCGdex's data is sometimes off: Southern Islands Mew #1 is listed only as "Reverse
+  holo", and its Cardmarket normal trend is €1,034 while holo is €72. Show where a
+  price comes from, and maybe flag prices that differ a lot between sources.
+
 ## Other open items
 
 - Forgot password: needs an email template change in Supabase (a code instead of a link).
