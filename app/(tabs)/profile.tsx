@@ -1,11 +1,14 @@
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { useAuth } from '../../lib/AuthProvider';
 import { useLanguage } from '../../lib/i18n';
+import { PRICE_SOURCES, VALUE_PROVIDERS } from '../../lib/prices';
+import { usePriceSource } from '../../lib/priceSource';
 import { colors } from '../../lib/theme';
 
 export default function Profile() {
   const { session, signOut } = useAuth();
   const { language, setLanguage, t } = useLanguage();
+  const { source, setSource } = usePriceSource();
 
   return (
     <View style={styles.container}>
@@ -31,6 +34,24 @@ export default function Profile() {
             </Text>
           </Pressable>
         </View>
+      </View>
+
+      <View style={styles.languageSection}>
+        <Text style={styles.languageLabel}>{t('profile.priceSource')}</Text>
+        <View style={styles.languageRow}>
+          {PRICE_SOURCES.map((s) => (
+            <Pressable
+              key={s}
+              style={[styles.languageChip, source === s && styles.languageChipActive]}
+              onPress={() => setSource(s)}
+            >
+              <Text style={[styles.languageChipText, source === s && styles.languageChipTextActive]}>
+                {VALUE_PROVIDERS[s].name} ({VALUE_PROVIDERS[s].currency})
+              </Text>
+            </Pressable>
+          ))}
+        </View>
+        <Text style={styles.sourceHelp}>{t('profile.priceSourceHelp')}</Text>
       </View>
 
       <Pressable style={styles.button} onPress={signOut}>
@@ -82,6 +103,11 @@ const styles = StyleSheet.create({
   languageChipTextActive: {
     color: colors.onAccent,
     fontWeight: '700',
+  },
+  sourceHelp: {
+    color: colors.textMuted,
+    fontSize: 12,
+    textAlign: 'center',
   },
   button: {
     backgroundColor: colors.warning,

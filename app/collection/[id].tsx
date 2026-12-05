@@ -15,7 +15,9 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { deletePhotos, photoLinks, pickPhoto, PhotoSource, uploadPhoto } from '../../lib/cardPhotos';
 import { CARD_CONDITIONS, CARD_LANGUAGES, CardCondition, CardFinish, CardLanguage } from '../../lib/catalog';
 import { useLanguage } from '../../lib/i18n';
+import { PriceSourceLine } from '../../components/PriceSourceLine';
 import { CardPrice, formatDkk, loadPrices, PriceInfo, priceInfo, refreshStalePrices } from '../../lib/prices';
+import { usePriceSource } from '../../lib/priceSource';
 import { englishNameFor, loadSpeciesNames } from '../../lib/speciesNames';
 import { supabase } from '../../lib/supabase';
 import { cardImageUrl } from '../../lib/tcgdex';
@@ -74,6 +76,7 @@ export default function EditCollectionItem() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const router = useRouter();
   const { t } = useLanguage();
+  const { source: priceSource } = usePriceSource();
   // Android draws its navigation bar on top of the app, so bottom content needs the inset.
   const insets = useSafeAreaInsets();
 
@@ -410,7 +413,7 @@ export default function EditCollectionItem() {
 
       <ValueBox
         t={t}
-        info={priceInfo(marketPrice, finish)}
+        info={priceInfo(marketPrice, finish, priceSource)}
         quantity={quantity}
         paidEach={
           item.purchase_currency === 'DKK' && price.trim() !== '' && Number.isFinite(Number(price.trim().replace(',', '.')))
@@ -678,9 +681,8 @@ function ValueBox({
               ⚠ {t('price.disagree')} Cardmarket {formatDkk(info.cardmarket)} · TCGplayer {formatDkk(info.tcgplayer)}
             </Text>
           )}
-          <Text style={styles.valueNote}>
-            {info.source === 'tcgplayer' ? t('price.fromTcgplayer') : t('collection.priceNote')}
-          </Text>
+          <PriceSourceLine info={info} />
+          <Text style={styles.valueNote}>{t('collection.priceNote')}</Text>
         </>
       )}
     </View>

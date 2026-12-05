@@ -9,12 +9,27 @@ prices from other places, so you can compare and get a fairer value:
 
 - TCGplayer (US market, USD): done – stored next to Cardmarket, used when Cardmarket has
   no price, and a ⚠ shows when the two are 3× or more apart.
-- eBay sold listings (what cards actually sold for), especially for graded cards.
+- eBay: **next, as an experimental comparison source only.** Waiting for Production
+  Browse API access (developer.ebay.com; App ID + Cert ID go in as Supabase secrets, set
+  by the owner). Rules agreed on 2026-12-05:
+  - Label it "eBay asking-price estimate" – never "market price" or "sold price". The
+    Browse API only shows current listings (asking prices), not sales.
+  - Show it as its own section in the price details (`kind: 'comparison'` in
+    components/PriceDetails.tsx), with median / lowest / highest, number of listings and
+    a link to the eBay search.
+  - Filter out graded, lots, proxies etc. (PSA, BGS, CGC, lot, bundle, proxy, custom) and
+    use the median.
+  - Fetch when a card page is opened, not nightly for every card (free limit: 5,000
+    calls a day).
+  - **Never** use it for the collection value (don't add it to `VALUE_PROVIDERS` in
+    lib/prices.ts) until we've tested on real cards that the estimates are reliable.
+  - eBay's sold prices (Marketplace Insights API) need partner approval; unlikely for now.
 - PriceCharting, for graded values (PSA, BGS, CGC) and older or Japanese cards.
 - Danish shops, if any have a usable price list.
 
-Things to decide: which price counts as "the" value (one source, an average, or let the
-user pick), how to convert currencies, and keep showing where each price comes from.
+Decided: the user picks the source under Profile → Price source (Cardmarket is the
+default, TCGplayer the alternative); when the chosen one has no price, the other is used,
+and the app shows which source, its currency and its update date.
 Each price should also have a link to the card on that site (e.g. its Cardmarket page),
 so you can open it and check the price and listings yourself. TCGdex may return
 Cardmarket/TCGplayer product ids we can build the links from; otherwise link to a search

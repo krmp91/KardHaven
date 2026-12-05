@@ -4,6 +4,7 @@ import { ActivityIndicator, FlatList, Image, Pressable, StyleSheet, Text, View }
 import { useLanguage } from '../../lib/i18n';
 import { fetchAll } from '../../lib/fetchAll';
 import { CardPrice, formatDkk, loadPrices, refreshStalePrices, unitValueDkk } from '../../lib/prices';
+import { usePriceSource } from '../../lib/priceSource';
 import { englishNameFor, loadSpeciesNames } from '../../lib/speciesNames';
 import { supabase } from '../../lib/supabase';
 import { cardImageUrl } from '../../lib/tcgdex';
@@ -24,6 +25,7 @@ type WishlistItem = {
 
 export default function Wishlist() {
   const { t } = useLanguage();
+  const { source: priceSource } = usePriceSource();
   const router = useRouter();
   const [items, setItems] = useState<WishlistItem[]>([]);
   const [loading, setLoading] = useState(true);
@@ -71,8 +73,8 @@ export default function Wishlist() {
   // What the whole wishlist would cost at today's prices.
   const total = useMemo(
     () =>
-      items.reduce((sum, item) => sum + (item.cards ? (unitValueDkk(prices[item.cards.id], 'normal') ?? 0) : 0), 0),
-    [items, prices]
+      items.reduce((sum, item) => sum + (item.cards ? (unitValueDkk(prices[item.cards.id], 'normal', priceSource) ?? 0) : 0), 0),
+    [items, prices, priceSource]
   );
 
   useFocusEffect(
@@ -115,7 +117,7 @@ export default function Wishlist() {
         }
         renderItem={({ item }) => {
           const enName = englishNameFor(item.cards, speciesNames);
-          const unit = item.cards ? unitValueDkk(prices[item.cards.id], 'normal') : null;
+          const unit = item.cards ? unitValueDkk(prices[item.cards.id], 'normal', priceSource) : null;
           return (
           <Pressable
             style={styles.row}

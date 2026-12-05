@@ -15,7 +15,8 @@ import { photoLinks } from '../../lib/cardPhotos';
 import { type CardCondition, type CardFinish, type CardLanguage } from '../../lib/catalog';
 import { useLanguage } from '../../lib/i18n';
 import { fetchAll } from '../../lib/fetchAll';
-import { CardPrice, formatDkk, loadPrices, priceInfo, refreshStalePrices, unitValueDkk } from '../../lib/prices';
+import { CardPrice, formatDkk, loadPrices, priceInfo, refreshStalePrices, unitValueDkk, VALUE_PROVIDERS } from '../../lib/prices';
+import { usePriceSource } from '../../lib/priceSource';
 import { englishNameFor, loadSpeciesNames } from '../../lib/speciesNames';
 import { supabase } from '../../lib/supabase';
 import { cardImageUrl } from '../../lib/tcgdex';
@@ -50,6 +51,7 @@ type Sort = 'newest' | 'value' | 'name';
 
 export default function Collection() {
   const { t } = useLanguage();
+  const { source: priceSource } = usePriceSource();
   const router = useRouter();
   const [items, setItems] = useState<CollectionItem[]>([]);
   const [prices, setPrices] = useState<Record<string, CardPrice>>({});
@@ -124,15 +126,19 @@ export default function Collection() {
     let copies = 0;
     let value = 0;
     let withoutPrice = 0;
+    // Copies valued with the other source because the chosen one had no price.
+    let fallback = 0;
     let paid = 0;
     // Gain/loss only counts copies that have both a purchase price (in DKK) and a value.
     let gainBase = 0;
     let gainValue = 0;
     for (const item of items) {
       copies += item.quantity;
-      const unit = unitValueDkk(prices[item.card_id], item.variant);
+      const info = priceInfo(prices[item.card_id], item.variant, priceSource);
+      const unit = info.value;
       if (unit === null) withoutPrice += item.quantity;
       else value += unit * item.quantity;
+      if (info.fallback) fallback += item.quantity;
       if (item.purchase_price_per_unit !== null && item.purchase_currency === 'DKK') {
         paid += item.purchase_price_per_unit * item.quantity;
         if (unit !== null) {
@@ -146,11 +152,12 @@ export default function Collection() {
       distinct: Object.keys(copiesPerCard).length,
       value,
       withoutPrice,
+      fallback,
       paid,
       gain: gainValue - gainBase,
       hasGain: gainBase > 0 || gainValue > 0,
     };
-  }, [items, prices, copiesPerCard]);
+  }, [items, prices, copiesPerCard, priceSource]);
 
   const displayName = useCallback(
     (item: CollectionItem) => englishNameFor(item.cards, speciesNames) ?? item.cards?.name ?? t('collection.unknownCard'),
@@ -175,7 +182,7 @@ export default function Collection() {
       return haystack.includes(needle);
     });
     if (sort === 'value') {
-      const v = (item: CollectionItem) => unitValueDkk(prices[item.card_id], item.variant) ?? -1;
+      const v = (item: CollectionItem) => unitValueDkk(prices[item.card_id], item.variant, priceSource) ?? -1;
       list = [...list].sort((a, b) => v(b) - v(a));
     } else if (sort === 'name') {
       list = [...list].sort((a, b) => displayName(a).localeCompare(displayName(b)));
@@ -184,7 +191,7 @@ export default function Collection() {
       list = [...list].sort((a, b) => displayName(a).localeCompare(displayName(b)) || a.card_id.localeCompare(b.card_id));
     }
     return list;
-  }, [items, filter, sort, text, prices, copiesPerCard, speciesNames, displayName]);
+  }, [items, filter, sort, text, prices, copiesPerCard, speciesNames, displayName, priceSource]);
 
   if (loading) {
     return (
@@ -206,6 +213,12 @@ export default function Collection() {
           <Text style={styles.summaryMeta}>
             {summary.copies} {t('collection.cardsCount')} · {summary.distinct} {t('collection.distinctCount')}
             {summary.withoutPrice > 0 ? ` · ${summary.withoutPrice} ${t('collection.withoutPrice')}` : ''}
+          </Text>
+          <Text style={styles.summaryMeta}>
+            {t('price.valuesFrom')} {VALUE_PROVIDERS[priceSource].name}
+            {summary.fallback > 0
+              ? ` · ${summary.fallback} ${t('price.viaOther')} ${VALUE_PROVIDERS[priceSource === 'cardmarket' ? 'tcgplayer' : 'cardmarket'].name}`
+              : ''}
           </Text>
           {summary.paid > 0 && (
             <View style={styles.summaryRow}>
@@ -277,7 +290,7 @@ export default function Collection() {
           />
         }
         renderItem={({ item }) => {
-          const info = priceInfo(prices[item.card_id], item.variant);
+          const info = priceInfo(prices[item.card_id], item.variant, priceSource);
           const unit = info.value;
           const enName = englishNameFor(item.cards, speciesNames);
           const totalCopies = copiesPerCard[item.card_id] ?? item.quantity;
@@ -325,6 +338,9 @@ export default function Collection() {
                     {info.disagree ? '⚠ ' : ''}
                     {formatDkk(unit * item.quantity)}
                   </Text>
+                  {info.fallback && info.source && (
+                    <Text style={styles.valueSource}>{VALUE_PROVIDERS[info.source].name}</Text>
+                  )}
                   {item.purchase_price_per_unit !== null && item.purchase_currency === 'DKK' && (
                     <Text
                       style={[
@@ -521,6 +537,10 @@ const styles = StyleSheet.create({
   dupBadge: {
     borderColor: colors.favorite,
     color: colors.favorite,
+  },
+  valueSource: {
+    color: colors.textMuted,
+    fontSize: 11,
   },
   valueCol: {
     alignItems: 'flex-end',

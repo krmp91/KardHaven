@@ -6,6 +6,7 @@ import { type CardFinish } from '../lib/catalog';
 import { fetchAll } from '../lib/fetchAll';
 import { useLanguage } from '../lib/i18n';
 import { CardPrice, formatDkk, loadPrices, unitValueDkk } from '../lib/prices';
+import { usePriceSource } from '../lib/priceSource';
 import { englishNameFor, loadSpeciesNames } from '../lib/speciesNames';
 import { supabase } from '../lib/supabase';
 import { colors } from '../lib/theme';
@@ -33,6 +34,7 @@ const TOP = 10;
 
 export default function Stats() {
   const { t } = useLanguage();
+  const { source: priceSource } = usePriceSource();
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const [items, setItems] = useState<Item[]>([]);
@@ -76,7 +78,7 @@ export default function Stats() {
   }, []);
 
   const stats = useMemo(() => {
-    const unit = (i: Item) => unitValueDkk(prices[i.card_id], i.variant);
+    const unit = (i: Item) => unitValueDkk(prices[i.card_id], i.variant, priceSource);
     const label = (i: Item) => englishNameFor(i.cards, names) ?? i.cards?.name ?? '?';
     const setLabel = (i: Item) => i.cards?.sets?.name_en ?? i.cards?.sets?.name ?? '?';
 
@@ -104,7 +106,7 @@ export default function Stats() {
 
     const total = valued.reduce((s, x) => s + x.unit * x.item.quantity, 0);
     return { mostValuable, sets, best, worst, total, label, setLabel };
-  }, [items, prices, names]);
+  }, [items, prices, names, priceSource]);
 
   if (loading) {
     return (

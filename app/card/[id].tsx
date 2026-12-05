@@ -14,7 +14,9 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useAuth } from '../../lib/AuthProvider';
 import { CARD_CONDITIONS, CARD_LANGUAGES, CardCondition, CardFinish, CardLanguage } from '../../lib/catalog';
 import { useLanguage } from '../../lib/i18n';
+import { PriceSourceLine } from '../../components/PriceSourceLine';
 import { CardPrice, formatDkk, priceInfo, tcgplayerFields } from '../../lib/prices';
+import { usePriceSource } from '../../lib/priceSource';
 import { englishNameFor, loadSpeciesNames } from '../../lib/speciesNames';
 import { supabase } from '../../lib/supabase';
 import { cardImageUrl, tcgdex } from '../../lib/tcgdex';
@@ -58,6 +60,7 @@ export default function CardDetail() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const { session } = useAuth();
   const { t } = useLanguage();
+  const { source: priceSource } = usePriceSource();
   // Android draws its navigation bar on top of the app, so bottom content needs the inset.
   const insets = useSafeAreaInsets();
 
@@ -260,7 +263,7 @@ export default function CardDetail() {
       </Text>
       {card.rarity && <Text style={styles.rarity}>{card.rarity}</Text>}
       {(() => {
-        const info = priceInfo(livePrice, finish);
+        const info = priceInfo(livePrice, finish, priceSource);
         const unit = info.value;
         if (unit === null && !livePricing) return null;
         return (
@@ -281,6 +284,7 @@ export default function CardDetail() {
                   )}
                 </Text>
               )}
+              <PriceSourceLine info={info} />
               {info.disagree && info.cardmarket !== null && info.tcgplayer !== null && (
                 <Text style={styles.priceWarning}>
                   ⚠ {t('price.disagree')} Cardmarket {formatDkk(info.cardmarket)} · TCGplayer {formatDkk(info.tcgplayer)}
@@ -288,7 +292,7 @@ export default function CardDetail() {
               )}
             </Pressable>
             {showPrices && livePricing && (
-              <PriceDetails pricing={livePricing} searchName={englishName ?? card.name} />
+              <PriceDetails pricing={livePricing} searchName={englishName ?? card.name} usedSource={info.source} />
             )}
           </>
         );

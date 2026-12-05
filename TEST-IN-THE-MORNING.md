@@ -93,7 +93,20 @@ Needs the email template change in Supabase first (see the chat).
 - [ ] Sign out and sign in with the new password.
 - [ ] A wrong code says it's wrong or expired; two different passwords say they don't match.
 
-## Good to know
+## Step 10 – Price source (new)
+
+- [ ] Profile → **Price source**: Cardmarket (EUR) is chosen. Switch to TCGplayer (USD).
+- [ ] Collection: the total value changes, and under it "Prices from TCGplayer" shows.
+  If some cards have no TCGplayer price, it says how many are valued via Cardmarket.
+- [ ] Open a card in your collection: under the value it says the source, the price in
+  its own currency (e.g. "$12.34 (USD)") and when it was updated. A card the chosen source
+  has no price for says so in orange and uses the other source.
+- [ ] Open a card from Search and tap the value: one section per source (Cardmarket in €,
+  TCGplayer in $), each with its update date, "Used for the value" on the one in use,
+  and an "Open on …" link. Check the TCGplayer link opens a search for the card.
+- [ ] Switch back to Cardmarket; close and reopen the app – the choice is remembered.
+
+
 
 - Prices are Cardmarket's trend price for an **ungraded card in good condition**, in EUR
   converted to DKK (7.46). Condition and grading don't change the price yet.
