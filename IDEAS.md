@@ -49,5 +49,5 @@ for the card's name and set on the site.
 
 - Own email sending (e.g. Resend) in Supabase: the built-in email only reaches the
   project's team and about 2 emails an hour, so friends can't get sign-up or reset emails.
-- CSV export of the collection.
+- ~~CSV export of the collection.~~ Done (Profile → Export collection).
 - A price graph over time, from `price_history`.

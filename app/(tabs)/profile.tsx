@@ -1,5 +1,7 @@
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { useState } from 'react';
+import { ActivityIndicator, Alert, Pressable, StyleSheet, Text, View } from 'react-native';
 import { useAuth } from '../../lib/AuthProvider';
+import { exportCollection } from '../../lib/exportCollection';
 import { useLanguage } from '../../lib/i18n';
 import { PRICE_SOURCES, VALUE_PROVIDERS } from '../../lib/prices';
 import { usePriceSource } from '../../lib/priceSource';
@@ -9,6 +11,21 @@ export default function Profile() {
   const { session, signOut } = useAuth();
   const { language, setLanguage, t } = useLanguage();
   const { source, setSource } = usePriceSource();
+  const [exporting, setExporting] = useState(false);
+
+  const runExport = async () => {
+    setExporting(true);
+    try {
+      const result = await exportCollection(source, language, t);
+      if (result === 'empty') Alert.alert(t('export.button'), t('export.empty'));
+      if (result === 'unavailable') Alert.alert(t('export.button'), t('export.unavailable'));
+    } catch (err) {
+      console.error('collection export failed:', err);
+      Alert.alert(t('export.button'), t('export.error'));
+    } finally {
+      setExporting(false);
+    }
+  };
 
   return (
     <View style={styles.container}>
@@ -52,6 +69,17 @@ export default function Profile() {
           ))}
         </View>
         <Text style={styles.sourceHelp}>{t('profile.priceSourceHelp')}</Text>
+      </View>
+
+      <View style={styles.languageSection}>
+        <Pressable style={[styles.exportButton, exporting && styles.disabled]} onPress={runExport} disabled={exporting}>
+          {exporting ? (
+            <ActivityIndicator color={colors.primary} />
+          ) : (
+            <Text style={styles.exportText}>{t('export.button')}</Text>
+          )}
+        </Pressable>
+        <Text style={styles.sourceHelp}>{t('export.help')}</Text>
       </View>
 
       <Pressable style={styles.button} onPress={signOut}>
@@ -108,6 +136,22 @@ const styles = StyleSheet.create({
     color: colors.textMuted,
     fontSize: 12,
     textAlign: 'center',
+  },
+  exportButton: {
+    borderWidth: 1,
+    borderColor: colors.primary,
+    borderRadius: 8,
+    paddingVertical: 10,
+    paddingHorizontal: 20,
+    minWidth: 200,
+    alignItems: 'center',
+  },
+  exportText: {
+    color: colors.primary,
+    fontWeight: '700',
+  },
+  disabled: {
+    opacity: 0.6,
   },
   button: {
     backgroundColor: colors.warning,

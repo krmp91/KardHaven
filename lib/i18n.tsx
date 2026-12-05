@@ -192,6 +192,16 @@ const translations = {
       priceSource: 'Priskilde',
       priceSourceHelp: 'Bruges til samlingens værdi. Har kilden ingen pris på et kort, bruges den anden.',
     },
+    export: {
+      button: '⬇ Eksportér samling (CSV)',
+      help: 'Åbner i Excel, Numbers og Google Sheets. Værdierne bruger den valgte priskilde.',
+      empty: 'Din samling er tom – der er intet at eksportere.',
+      unavailable: 'Deling er ikke mulig på denne enhed.',
+      error: 'Eksporten mislykkedes. Prøv igen.',
+      dialogTitle: 'Eksportér samling',
+      yes: 'Ja',
+      no: 'Nej',
+    },
     card: {
       languageLabel: 'Kortets sprog',
       loadErrorPrefix: 'Kunne ikke hente kortet',
@@ -395,6 +405,16 @@ const translations = {
       language: 'Language',
       priceSource: 'Price source',
       priceSourceHelp: 'Used for your collection value. If it has no price for a card, the other source is used.',
+    },
+    export: {
+      button: '⬇ Export collection (CSV)',
+      help: 'Opens in Excel, Numbers and Google Sheets. Values use the chosen price source.',
+      empty: 'Your collection is empty – nothing to export.',
+      unavailable: "Sharing isn't available on this device.",
+      error: 'The export failed. Please try again.',
+      dialogTitle: 'Export collection',
+      yes: 'Yes',
+      no: 'No',
     },
     card: {
       languageLabel: "Card's language",

@@ -31,7 +31,8 @@
           "cameraPermission": "KardHaven uses the camera so you can take pictures of your own cards.",
           "microphonePermission": false
         }
-      ]
+      ],
+      "expo-sharing"
     ]
   }
 }

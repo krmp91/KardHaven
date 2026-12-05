@@ -116,5 +116,5 @@ Needs the email template change in Supabase first (see the chat).
 
 ## Not done (needs a decision)
 
-- **CSV export** and **price development over time**: the price history is now being
+- **Price development over time**: the price history is now being
   saved every day, so a graph can be built later.
