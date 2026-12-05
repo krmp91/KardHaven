@@ -15,7 +15,7 @@ import { photoLinks } from '../../lib/cardPhotos';
 import { type CardCondition, type CardFinish, type CardLanguage } from '../../lib/catalog';
 import { useLanguage } from '../../lib/i18n';
 import { fetchAll } from '../../lib/fetchAll';
-import { CardPrice, formatDkk, loadPrices, refreshStalePrices, unitValueDkk } from '../../lib/prices';
+import { CardPrice, formatDkk, loadPrices, priceInfo, refreshStalePrices, unitValueDkk } from '../../lib/prices';
 import { englishNameFor, loadSpeciesNames } from '../../lib/speciesNames';
 import { supabase } from '../../lib/supabase';
 import { cardImageUrl } from '../../lib/tcgdex';
@@ -277,7 +277,8 @@ export default function Collection() {
           />
         }
         renderItem={({ item }) => {
-          const unit = unitValueDkk(prices[item.card_id], item.variant);
+          const info = priceInfo(prices[item.card_id], item.variant);
+          const unit = info.value;
           const enName = englishNameFor(item.cards, speciesNames);
           const totalCopies = copiesPerCard[item.card_id] ?? item.quantity;
           const ownPhoto = item.image_urls?.[0] ? photoUrls[item.image_urls[0]] : undefined;
@@ -320,7 +321,10 @@ export default function Collection() {
               </View>
               {unit !== null && (
                 <View style={styles.valueCol}>
-                  <Text style={styles.value}>{formatDkk(unit * item.quantity)}</Text>
+                  <Text style={styles.value}>
+                    {info.disagree ? '⚠ ' : ''}
+                    {formatDkk(unit * item.quantity)}
+                  </Text>
                   {item.purchase_price_per_unit !== null && item.purchase_currency === 'DKK' && (
                     <Text
                       style={[

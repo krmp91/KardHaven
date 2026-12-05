@@ -15,7 +15,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { deletePhotos, photoLinks, pickPhoto, PhotoSource, uploadPhoto } from '../../lib/cardPhotos';
 import { CARD_CONDITIONS, CARD_LANGUAGES, CardCondition, CardFinish, CardLanguage } from '../../lib/catalog';
 import { useLanguage } from '../../lib/i18n';
-import { CardPrice, formatDkk, loadPrices, refreshStalePrices, unitValueDkk } from '../../lib/prices';
+import { CardPrice, formatDkk, loadPrices, PriceInfo, priceInfo, refreshStalePrices } from '../../lib/prices';
 import { englishNameFor, loadSpeciesNames } from '../../lib/speciesNames';
 import { supabase } from '../../lib/supabase';
 import { cardImageUrl } from '../../lib/tcgdex';
@@ -410,7 +410,7 @@ export default function EditCollectionItem() {
 
       <ValueBox
         t={t}
-        unit={unitValueDkk(marketPrice, finish)}
+        info={priceInfo(marketPrice, finish)}
         quantity={quantity}
         paidEach={
           item.purchase_currency === 'DKK' && price.trim() !== '' && Number.isFinite(Number(price.trim().replace(',', '.')))
@@ -643,15 +643,16 @@ export default function EditCollectionItem() {
 
 function ValueBox({
   t,
-  unit,
+  info,
   quantity,
   paidEach,
 }: {
   t: (key: string) => string;
-  unit: number | null;
+  info: PriceInfo;
   quantity: number;
   paidEach: number | null;
 }) {
+  const unit = info.value;
   return (
     <View style={styles.valueBox}>
       <Text style={styles.valueLabel}>{t('collection.marketValue')}</Text>
@@ -672,7 +673,14 @@ function ValueBox({
               {t('collection.gainLossLabel')}: {formatDkk((unit - paidEach) * quantity, true)}
             </Text>
           )}
-          <Text style={styles.valueNote}>{t('collection.priceNote')}</Text>
+          {info.disagree && info.cardmarket !== null && info.tcgplayer !== null && (
+            <Text style={styles.valueWarning}>
+              ⚠ {t('price.disagree')} Cardmarket {formatDkk(info.cardmarket)} · TCGplayer {formatDkk(info.tcgplayer)}
+            </Text>
+          )}
+          <Text style={styles.valueNote}>
+            {info.source === 'tcgplayer' ? t('price.fromTcgplayer') : t('collection.priceNote')}
+          </Text>
         </>
       )}
     </View>
@@ -704,6 +712,11 @@ const styles = StyleSheet.create({
   },
   valueDelta: {
     fontSize: 14,
+  },
+  valueWarning: {
+    color: colors.warning,
+    fontSize: 12,
+    marginTop: 4,
   },
   valueNote: {
     color: colors.textMuted,

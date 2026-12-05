@@ -142,6 +142,9 @@ const translations = {
       conditionNote:
         'Cardmarkets tal dækker alle stande samlet – en pris kun for Near Mint findes ikke i disse data endnu. "Laveste udbud" er det billigste kort til salg, ofte i dårlig stand.',
       openCardmarket: 'Åbn på Cardmarket',
+      disagree: 'Priserne er meget forskellige – tjek selv:',
+      fromTcgplayer: 'Pris fra TCGplayer (USA), omregnet fra dollar. Cardmarket har ingen pris på kortet.',
+      basisTcgplayer: 'TCGplayers markedspris (USA) · tryk for alle priser',
     },
     sets: {
       title: 'Sæt',
@@ -331,6 +334,9 @@ const translations = {
       conditionNote:
         "Cardmarket's numbers cover all conditions together – a Near Mint-only price isn't in this data yet. \"Lowest offer\" is the cheapest copy for sale, often in poor condition.",
       openCardmarket: 'Open on Cardmarket',
+      disagree: 'The prices differ a lot – check yourself:',
+      fromTcgplayer: "Price from TCGplayer (US), converted from dollars. Cardmarket has no price for this card.",
+      basisTcgplayer: "TCGplayer's market price (US) · tap for all prices",
     },
     sets: {
       title: 'Sets',

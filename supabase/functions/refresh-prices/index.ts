@@ -1,7 +1,7 @@
 // @ts-nocheck -- Deno runtime, see supabase/functions/sync-card/index.ts for why.
 //
-// Fetches Cardmarket prices (EUR) from TCGdex and stores them in card_prices, plus
-// one row per day in price_history.
+// Fetches Cardmarket (EUR) and TCGplayer (USD) prices from TCGdex and stores them in
+// card_prices, plus one row per day and price in price_history.
 //
 // Two ways to call it:
 //   - From the app, as a logged-in user: { cardIds: [...] } refreshes up to 100 cards
@@ -36,6 +36,18 @@ async function mapWithConcurrency(items, limit, fn) {
 
 // TCGdex reports a missing price as null or 0; both mean "no price".
 const price = (v) => (typeof v === 'number' && v > 0 ? Math.round(v * 100) / 100 : null);
+
+// TCGplayer's market price for a kind of printing: the first of these variants it has.
+const TCGP_NORMAL = ['normal', 'unlimited', '1st-edition'];
+const TCGP_HOLO = ['holofoil', 'unlimited-holofoil', '1st-edition-holofoil'];
+const TCGP_REVERSE = ['reverse-holofoil'];
+function tcgpMarket(tcgp, variants) {
+  for (const v of variants) {
+    const p = price(tcgp?.[v]?.marketPrice);
+    if (p !== null) return p;
+  }
+  return null;
+}
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -100,12 +112,17 @@ Deno.serve(async (req) => {
   const now = new Date().toISOString();
   const rows = await mapWithConcurrency(cards, CONCURRENCY, async (card) => {
     let cm = null;
+    let tcgp = null;
     try {
       const res = await fetch(
         `${TCGDEX_BASE}/${card.catalog_language}/cards/${encodeURIComponent(card.tcgdex_id)}`,
         { signal: AbortSignal.timeout(15000) }
       );
-      if (res.ok) cm = (await res.json())?.pricing?.cardmarket ?? null;
+      if (res.ok) {
+        const pricing = (await res.json())?.pricing;
+        cm = pricing?.cardmarket ?? null;
+        tcgp = pricing?.tcgplayer ?? null;
+      }
       else if (res.status !== 404) return null; // TCGdex trouble: try again next time
     } catch {
       return null;
@@ -119,6 +136,10 @@ Deno.serve(async (req) => {
       trend_holo: price(cm?.['trend-holo']),
       avg30_holo: price(cm?.['avg30-holo']),
       source_updated_at: cm?.updated ?? null,
+      tcgp_market: tcgpMarket(tcgp, TCGP_NORMAL),
+      tcgp_market_holo: tcgpMarket(tcgp, TCGP_HOLO),
+      tcgp_market_reverse: tcgpMarket(tcgp, TCGP_REVERSE),
+      tcgp_updated_at: tcgp?.updated ?? null,
       fetched_at: now,
     };
   });
@@ -138,6 +159,11 @@ Deno.serve(async (req) => {
       if (r.trend_holo !== null) {
         history.push({ card_id: r.card_id, source: 'cardmarket', currency: r.currency, variant: 'holo', price_type: 'trend', price: r.trend_holo, recorded_on: today });
       }
+      for (const [variant, value] of [['normal', r.tcgp_market], ['holo', r.tcgp_market_holo], ['reverse_holo', r.tcgp_market_reverse]]) {
+        if (value !== null) {
+          history.push({ card_id: r.card_id, source: 'tcgplayer', currency: 'USD', variant, price_type: 'market', price: value, recorded_on: today });
+        }
+      }
     }
     if (history.length > 0) {
       const { error: historyError } = await admin.from('price_history').upsert(history, {
@@ -152,7 +178,9 @@ Deno.serve(async (req) => {
     {
       requested: cardIds.length,
       refreshed: priceRows.length,
-      withPrice: priceRows.filter((r) => r.trend !== null || r.trend_holo !== null).length,
+      withPrice: priceRows.filter(
+        (r) => r.trend !== null || r.trend_holo !== null || r.tcgp_market !== null || r.tcgp_market_holo !== null || r.tcgp_market_reverse !== null
+      ).length,
       failed: cards.length - priceRows.length,
     },
     200

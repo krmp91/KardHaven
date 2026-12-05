@@ -14,7 +14,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useAuth } from '../../lib/AuthProvider';
 import { CARD_CONDITIONS, CARD_LANGUAGES, CardCondition, CardFinish, CardLanguage } from '../../lib/catalog';
 import { useLanguage } from '../../lib/i18n';
-import { CardPrice, formatDkk, unitValueDkk } from '../../lib/prices';
+import { CardPrice, formatDkk, priceInfo, tcgplayerFields } from '../../lib/prices';
 import { englishNameFor, loadSpeciesNames } from '../../lib/speciesNames';
 import { supabase } from '../../lib/supabase';
 import { cardImageUrl, tcgdex } from '../../lib/tcgdex';
@@ -143,16 +143,18 @@ export default function CardDetail() {
         const cm = (live as any)?.pricing?.cardmarket;
         const num = (v: unknown) => (typeof v === 'number' && v > 0 ? v : null);
         if (!cancelled) setLivePricing((live as any)?.pricing ?? null);
-        if (cm && !cancelled) {
+        const tcgp = (live as any)?.pricing?.tcgplayer;
+        if ((cm || tcgp) && !cancelled) {
           setLivePrice({
             card_id: fetched.id,
-            currency: cm.unit ?? 'EUR',
-            trend: num(cm.trend),
-            avg30: num(cm.avg30),
-            low: num(cm.low),
-            trend_holo: num(cm['trend-holo']),
-            avg30_holo: num(cm['avg30-holo']),
-            source_updated_at: cm.updated ?? null,
+            currency: cm?.unit ?? 'EUR',
+            trend: num(cm?.trend),
+            avg30: num(cm?.avg30),
+            low: num(cm?.low),
+            trend_holo: num(cm?.['trend-holo']),
+            avg30_holo: num(cm?.['avg30-holo']),
+            source_updated_at: cm?.updated ?? null,
+            ...tcgplayerFields(tcgp),
             fetched_at: new Date().toISOString(),
           });
         }
@@ -258,7 +260,8 @@ export default function CardDetail() {
       </Text>
       {card.rarity && <Text style={styles.rarity}>{card.rarity}</Text>}
       {(() => {
-        const unit = unitValueDkk(livePrice, finish);
+        const info = priceInfo(livePrice, finish);
+        const unit = info.value;
         if (unit === null && !livePricing) return null;
         return (
           <>
@@ -269,7 +272,18 @@ export default function CardDetail() {
               </Text>
               {unit !== null && (
                 <Text style={styles.priceBasis}>
-                  {t(finish === 'holo' || finish === 'reverse_holo' ? 'price.basisHolo' : 'price.basisNormal')}
+                  {t(
+                    info.source === 'tcgplayer'
+                      ? 'price.basisTcgplayer'
+                      : finish === 'holo' || finish === 'reverse_holo'
+                        ? 'price.basisHolo'
+                        : 'price.basisNormal'
+                  )}
+                </Text>
+              )}
+              {info.disagree && info.cardmarket !== null && info.tcgplayer !== null && (
+                <Text style={styles.priceWarning}>
+                  ⚠ {t('price.disagree')} Cardmarket {formatDkk(info.cardmarket)} · TCGplayer {formatDkk(info.tcgplayer)}
                 </Text>
               )}
             </Pressable>
@@ -410,6 +424,12 @@ const styles = StyleSheet.create({
   priceToggle: {
     color: colors.textMuted,
     fontSize: 14,
+  },
+  priceWarning: {
+    color: colors.warning,
+    fontSize: 12,
+    textAlign: 'center',
+    marginTop: 2,
   },
   priceBasis: {
     color: colors.textMuted,

@@ -7,7 +7,8 @@ Ideas we've agreed on but not built yet.
 Today every price is Cardmarket's (via TCGdex), in EUR converted to DKK. Later, also show
 prices from other places, so you can compare and get a fairer value:
 
-- TCGplayer (US market, USD). TCGdex already returns `pricing.tcgplayer` for many cards.
+- TCGplayer (US market, USD): done – stored next to Cardmarket, used when Cardmarket has
+  no price, and a ⚠ shows when the two are 3× or more apart.
 - eBay sold listings (what cards actually sold for), especially for graded cards.
 - PriceCharting, for graded values (PSA, BGS, CGC) and older or Japanese cards.
 - Danish shops, if any have a usable price list.
