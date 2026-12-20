@@ -1,7 +1,7 @@
 {
   "expo": {
     "name": "KardHaven",
-    "slug": "KardHaven",
+    "slug": "kardhaven",
     "scheme": "kardhaven",
     "version": "1.0.0",
     "orientation": "portrait",
@@ -17,7 +17,8 @@
         "backgroundImage": "./assets/android-icon-background.png",
         "monochromeImage": "./assets/android-icon-monochrome.png"
       },
-      "predictiveBackGestureEnabled": false
+      "predictiveBackGestureEnabled": false,
+      "package": "com.krproduction.kardhaven"
     },
     "web": {
       "favicon": "./assets/favicon.png"
@@ -33,6 +34,17 @@
         }
       ],
       "expo-sharing"
-    ]
+    ],
+    "extra": {
+      "router": {
+        "asyncRoutes": {
+          "web": true
+        }
+      },
+      "eas": {
+        "projectId": "daea0d16-d165-415f-b223-74e6b83d4b64"
+      }
+    },
+    "owner": "krproductions-team"
   }
 }
