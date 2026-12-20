@@ -15,6 +15,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { deletePhotos, photoLinks, pickPhoto, PhotoSource, uploadPhoto } from '../../lib/cardPhotos';
 import { CARD_CONDITIONS, CARD_LANGUAGES, CardCondition, CardFinish, CardLanguage } from '../../lib/catalog';
 import { useLanguage } from '../../lib/i18n';
+import { CardPriceHistory } from '../../components/PriceHistory';
 import { PriceSourceLine } from '../../components/PriceSourceLine';
 import { CardPrice, formatDkk, loadPrices, PriceInfo, priceInfo, refreshStalePrices } from '../../lib/prices';
 import { usePriceSource } from '../../lib/priceSource';
@@ -421,6 +422,7 @@ export default function EditCollectionItem() {
             : null
         }
       />
+      <CardPriceHistory cardId={item.card_id} variant={finish} />
 
       <View style={styles.section}>
         <Text style={styles.sectionTitle}>{t('card.variantLabel')}</Text>

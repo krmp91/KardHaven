@@ -7,6 +7,7 @@ import { fetchAll } from '../lib/fetchAll';
 import { useLanguage } from '../lib/i18n';
 import { CardPrice, formatDkk, loadPrices, unitValueDkk } from '../lib/prices';
 import { usePriceSource } from '../lib/priceSource';
+import { CollectionValueHistory } from '../components/PriceHistory';
 import { englishNameFor, loadSpeciesNames } from '../lib/speciesNames';
 import { supabase } from '../lib/supabase';
 import { colors } from '../lib/theme';
@@ -129,6 +130,8 @@ export default function Stats() {
         <Text style={styles.muted}>{t('collection.totalValue')}</Text>
         <Text style={styles.big}>{formatDkk(stats.total)}</Text>
       </View>
+
+      {items.length > 0 && <CollectionValueHistory items={items} />}
 
       <Section title={t('stats.mostValuable')} empty={stats.mostValuable.length === 0} t={t}>
         {stats.mostValuable.map(({ item, unit }, i) => (
