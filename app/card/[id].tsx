@@ -14,6 +14,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useAuth } from '../../lib/AuthProvider';
 import { CARD_CONDITIONS, CARD_LANGUAGES, CardCondition, CardFinish, CardLanguage } from '../../lib/catalog';
 import { useLanguage } from '../../lib/i18n';
+import { CardPriceHistory } from '../../components/PriceHistory';
 import { PriceSourceLine } from '../../components/PriceSourceLine';
 import { CardPrice, formatDkk, priceInfo, tcgplayerFields } from '../../lib/prices';
 import { usePriceSource } from '../../lib/priceSource';
@@ -297,6 +298,8 @@ export default function CardDetail() {
           </>
         );
       })()}
+
+      <CardPriceHistory cardId={card.id} variant={finish} />
 
       <View style={styles.section}>
         <View style={styles.titleRow}>

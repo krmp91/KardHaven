@@ -109,11 +109,16 @@ export default function Wishlist() {
         keyExtractor={(item) => item.id}
         contentContainerStyle={styles.list}
         ListHeaderComponent={
-          total > 0 ? (
-            <Text style={styles.total}>
-              {t('wishlist.total')}: {formatDkk(total)}
-            </Text>
-          ) : undefined
+          <View style={{ gap: 8 }}>
+            <Pressable style={styles.huntButton} onPress={() => router.push('/hunt')}>
+              <Text style={styles.huntText}>{t('hunt.open')}</Text>
+            </Pressable>
+            {total > 0 && (
+              <Text style={styles.total}>
+                {t('wishlist.total')}: {formatDkk(total)}
+              </Text>
+            )}
+          </View>
         }
         renderItem={({ item }) => {
           const enName = englishNameFor(item.cards, speciesNames);
@@ -149,6 +154,17 @@ export default function Wishlist() {
 }
 
 const styles = StyleSheet.create({
+  huntButton: {
+    borderWidth: 1,
+    borderColor: colors.primary,
+    borderRadius: 8,
+    paddingVertical: 10,
+    alignItems: 'center',
+  },
+  huntText: {
+    color: colors.primary,
+    fontWeight: '700',
+  },
   total: {
     color: colors.textMuted,
     marginBottom: 2,

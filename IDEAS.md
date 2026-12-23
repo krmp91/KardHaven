@@ -50,4 +50,9 @@ for the card's name and set on the site.
 - Own email sending (e.g. Resend) in Supabase: the built-in email only reaches the
   project's team and about 2 emails an hour, so friends can't get sign-up or reset emails.
 - ~~CSV export of the collection.~~ Done (Profile → Export collection).
-- A price graph over time, from `price_history`.
+- ~~A price graph over time, from `price_history`.~~ Done: on card pages and as
+  collection value under Statistics. Needs the daily server refresh
+  (migration 20261220000000 + Vault secret `refresh_prices_secret`) to have a point for
+  every day; without it, only days someone opened the app have a price.
+- Collection value by purchase date (what you actually owned each day), instead of
+  today's cards back in time – needs purchase dates on most cards.

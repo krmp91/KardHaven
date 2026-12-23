@@ -52,6 +52,16 @@ export default function RootLayout() {
               }}
             />
             <Stack.Screen
+              name="hunt"
+              options={{
+                headerShown: true,
+                headerTransparent: false,
+                title: '',
+                headerStyle: { backgroundColor: colors.background },
+                headerTintColor: colors.text,
+              }}
+            />
+            <Stack.Screen
               name="collection/[id]"
               options={{
                 headerShown: true,

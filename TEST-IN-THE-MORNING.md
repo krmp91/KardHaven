@@ -116,5 +116,4 @@ Needs the email template change in Supabase first (see the chat).
 
 ## Not done (needs a decision)
 
-- **Price development over time**: the price history is now being
-  saved every day, so a graph can be built later.
+- **Daily price refresh on the server**: the migration is written but not applied yet (see step 12).
